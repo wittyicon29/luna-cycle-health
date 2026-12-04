@@ -5,9 +5,11 @@ export const THEME_KEY = 'luna_theme';
 export const THEMES = ['system', 'light', 'dark'];
 
 const listeners = new Set();
-let memory = null; // used when localStorage is unavailable, so a choice still lasts for the session
+let memory = null; // the choice kept in memory when storage cannot save it
+let memoryActive = false; // true after a failed save, so the choice still lasts for the session
 
 export function getThemePref() {
+  if (memoryActive && THEMES.includes(memory)) return memory;
   try {
     const stored = localStorage.getItem(THEME_KEY);
     return THEMES.includes(stored) ? stored : 'system';
@@ -17,10 +19,11 @@ export function getThemePref() {
 
 export function setThemePref(pref) {
   if (!THEMES.includes(pref)) return false;
+  memory = pref;
   try {
     localStorage.setItem(THEME_KEY, pref);
-    memory = null;
-  } catch (e) { memory = pref; /* storage unavailable */ }
+    memoryActive = false;
+  } catch (e) { memoryActive = true; /* storage unavailable */ }
   listeners.forEach(fn => fn());
   return true;
 }

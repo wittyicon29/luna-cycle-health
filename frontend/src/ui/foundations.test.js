@@ -82,6 +82,7 @@ describe('tokens.css', () => {
 
 describe('theme preference', () => {
   beforeEach(() => { localStorage.clear(); });
+  afterEach(() => { jest.restoreAllMocks(); setThemePref('system'); }); // a successful save clears any in-memory fallback
 
   test('defaults to system and resolves from the system setting', () => {
     expect(THEMES).toEqual(['system', 'light', 'dark']);
@@ -109,6 +110,34 @@ describe('theme preference', () => {
     expect(getThemePref()).toBe('system');
     expect(setThemePref('dark')).toBe(true);
     spy.mockRestore(); set.mockRestore();
+  });
+});
+
+describe('theme preference when storage fails', () => {
+  beforeEach(() => { localStorage.clear(); });
+  afterEach(() => { jest.restoreAllMocks(); setThemePref('system'); });
+
+  test('keeps the choice when both reading and writing throw', () => {
+    jest.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('denied'); });
+    jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('denied'); });
+    expect(setThemePref('dark')).toBe(true);
+    expect(getThemePref()).toBe('dark');
+  });
+
+  test('keeps the choice when only writing throws', () => {
+    jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('quota'); });
+    expect(setThemePref('dark')).toBe(true);
+    expect(getThemePref()).toBe('dark');
+  });
+
+  test('once storage works again, the stored value wins', () => {
+    const set = jest.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('quota'); });
+    setThemePref('dark');
+    set.mockRestore();
+    expect(setThemePref('light')).toBe(true);
+    expect(localStorage.getItem(THEME_KEY)).toBe('light');
+    localStorage.setItem(THEME_KEY, 'dark');
+    expect(getThemePref()).toBe('dark');
   });
 });
 

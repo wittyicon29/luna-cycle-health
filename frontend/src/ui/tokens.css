@@ -55,7 +55,7 @@
 .rh :focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .rh-aura{position:absolute;left:0;right:0;top:0;height:520px;background:var(--aura);pointer-events:none}
 .rh-aura--full{height:100%}
-.rh > :not(.rh-aura):not(.rh-scrim){position:relative}
+.rh > :where(:not(.rh-aura):not(.rh-scrim)){position:relative}
 
 /* Type */
 .rh-h1{margin:0;font-size:33px;line-height:37px;font-weight:500;letter-spacing:-.035em;font-variation-settings:'opsz' 48}
@@ -110,7 +110,7 @@
 .rh-field-box{display:flex;align-items:center;gap:8px;min-height:56px;padding:0 6px 0 18px;border-radius:20px;border:1.2px solid var(--line);background:var(--glass)}
 .rh-field-box:focus-within{border-color:var(--ink);border-width:1.5px}
 .rh-field-box--error{border-color:var(--coral)}
-.rh-field-input{flex:1;min-width:0;height:54px;border:0;background:none;outline:none;font-size:16px}
+.rh-field-input{flex:1;min-width:0;height:54px;border:0;background:none;font-size:16px}
 .rh-field-input::placeholder{color:var(--ink2);opacity:1}
 .rh-field-toggle{min-height:44px;min-width:44px;padding:0 12px;font-size:14px;font-weight:600;text-decoration:underline}
 .rh-field-hint{margin:6px 0 0;font-size:13px;color:var(--ink2)}
@@ -124,7 +124,7 @@
 .rh-toggle[aria-checked="true"]::after{transform:translateX(22px)}
 
 /* Checkbox */
-.rh-check{display:flex;align-items:flex-start;gap:12px;min-height:44px;padding:9px 0;font-size:15px;line-height:22px;cursor:pointer}
+.rh-check{position:relative;display:flex;align-items:flex-start;gap:12px;min-height:44px;padding:9px 0;font-size:15px;line-height:22px;cursor:pointer}
 .rh-check-input{position:absolute;opacity:0;width:26px;height:26px;margin:0}
 .rh-check-box{flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:8px;border:1.6px solid var(--ink2);color:transparent}
 .rh-check-input:checked + .rh-check-box{background:var(--btn);border-color:var(--btn);color:var(--on)}
