@@ -103,7 +103,7 @@ Edit the Hindi text in `src/i18n/catalogs/hi.json` (the English sentence is the 
 | 83 | NOW | अभी | App.js:1066 |  |
 | 84 | Luna, your companion. Tap to hear a tip. | Luna, आपकी साथी। टिप सुनने के लिए टैप करें। | App.js:1072 |  |
 | 85 | {icon} {phase} · {territory} | {icon} {phase} · {territory} | App.js:1100 |  |
-| 86 | Close | बंद करें | App.js:1116, App.js:1373, App.js:1699 +4 more |  |
+| 86 | Close | बंद करें | App.js:1116, App.js:1373, App.js:1699 +5 more |  |
 | 87 | Logged Period | दर्ज की गई माहवारी | App.js:1119 |  |
 | 88 | Ended: {date} | समाप्त: {date} | App.js:1121 |  |
 | 89 | Pain: {level}/10 | दर्द: {level}/10 | App.js:1123 |  |
