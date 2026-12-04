@@ -51,6 +51,8 @@ describe('tokens.css', () => {
     expect(contrast(token(sel, '--ink'), token(sel, '--bg'))).toBeGreaterThanOrEqual(7);
     expect(contrast(token(sel, '--ink2'), token(sel, '--bg'))).toBeGreaterThanOrEqual(4.5);
     expect(contrast(token(sel, '--on'), token(sel, '--btn'))).toBeGreaterThanOrEqual(7);
+    // danger button: dark ink on the coral fill (white on coral fails AA)
+    expect(contrast('#14181A', token(sel, '--coral'))).toBeGreaterThanOrEqual(4.5);
   });
 
   test('dark defines every token light defines', () => {
