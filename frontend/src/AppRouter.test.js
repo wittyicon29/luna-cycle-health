@@ -63,3 +63,10 @@ test('signed-in user can still open the legal and verify pages', () => {
   expect(screen.getByText('LEGAL MARKER')).toBeInTheDocument();
   expect(window.location.pathname).toBe('/privacy');
 });
+
+test('the development gallery is served at /dev/ui outside production', async () => {
+  renderAt('/dev/ui');
+  // One per pane (light and dark).
+  expect(await screen.findAllByRole('button', { name: 'Open sheet' })).toHaveLength(2);
+  expect(window.location.pathname).toBe('/dev/ui');
+});
