@@ -124,7 +124,8 @@ describe('(b) every font family the styles name is self-hosted', () => {
   // index.css only names the CRA system-font stack (never downloaded), so it is not scanned.
   const named = new Set();
   for (const { file, text } of SRC_FILES) {
-    if (!file.endsWith('.js')) continue;
+    const uiCss = file.endsWith('.css') && file.split(path.sep).join('/').startsWith('src/ui/');
+    if (!file.endsWith('.js') && !uiCss) continue;
     const stacks = [
       ...[...text.matchAll(/font-family\s*:\s*([^;}`"]+)/g)].map(m => m[1]),
       ...[...text.matchAll(/fontFamily\s*:\s*(["'`])((?:(?!\1).)*)\1/g)].map(m => m[2]),
@@ -138,10 +139,10 @@ describe('(b) every font family the styles name is self-hosted', () => {
   }
 
   test('the styles name exactly the bundled families', () => {
-    expect([...named].sort()).toEqual(['Cormorant Garamond', 'Fira Code', 'Noto Sans Devanagari', 'Outfit']);
+    expect([...named].sort()).toEqual(['Anek Devanagari', 'Bricolage Grotesque', 'Cormorant Garamond', 'Fira Code', 'Noto Sans Devanagari', 'Outfit']);
   });
 
-  test.each(['Outfit', 'Cormorant Garamond', 'Fira Code', 'Noto Sans Devanagari'])(
+  test.each(['Outfit', 'Cormorant Garamond', 'Fira Code', 'Noto Sans Devanagari', 'Bricolage Grotesque', 'Anek Devanagari'])(
     '%s has a swap @font-face in fonts.css whose files exist and are woff2',
     family => {
       const faces = FACES.filter(face => face.family === family);
@@ -179,7 +180,8 @@ describe('(b) every font family the styles name is self-hosted', () => {
   });
 
   test('Latin faces leave Devanagari and ZWNJ/ZWJ to Noto Sans Devanagari', () => {
-    const latin = FACES.filter(face => face.family !== 'Noto Sans Devanagari');
+    const DEVANAGARI = ['Noto Sans Devanagari', 'Anek Devanagari'];
+    const latin = FACES.filter(face => !DEVANAGARI.includes(face.family));
     const noto = FACES.filter(face => face.family === 'Noto Sans Devanagari');
     const overlaps = latin.flatMap(face => [0x0905, 0x093f, 0x094d, 0x200c, 0x200d, 0x20b9]
       .filter(cp => inRange(face.unicodeRange, cp))
@@ -190,6 +192,18 @@ describe('(b) every font family the styles name is self-hosted', () => {
     expect(noto.length).toBe(1);
     for (const cp of [0x0900, 0x097f, 0x200c, 0x200d, 0x25cc]) expect(inRange(noto[0].unicodeRange, cp)).toBe(true);
   });
+
+  test('the Rhythm faces: Bricolage covers Latin only, Anek covers Devanagari and the joiners', () => {
+    const bricolage = FACES.filter(face => face.family === 'Bricolage Grotesque');
+    const anek = FACES.filter(face => face.family === 'Anek Devanagari');
+    expect(bricolage.length).toBe(1);
+    expect(anek.length).toBe(1);
+    expect(bricolage[0].weight).toBe('200 800');
+    expect(anek[0].weight).toBe('100 800');
+    for (const cp of [0x41, 0x7a, 0x30, 0xe9, 0x2014, 0x2026]) expect(inRange(bricolage[0].unicodeRange, cp)).toBe(true);
+    for (const cp of [0x0905, 0x093f, 0x094d, 0x0964, 0x200c, 0x200d, 0x20b9, 0x25cc]) expect(inRange(anek[0].unicodeRange, cp)).toBe(true);
+    for (const cp of [0x41, 0x30]) expect(inRange(anek[0].unicodeRange, cp)).toBe(false);
+  });
 });
 
 describe('(c) licences', () => {
@@ -198,6 +212,8 @@ describe('(c) licences', () => {
     ['Cormorant Garamond', 'fonts/OFL-CormorantGaramond.txt', /Cormorant Project Authors/],
     ['Fira Code', 'fonts/OFL-FiraCode.txt', /Fira Code Project Authors/],
     ['Noto Sans Devanagari', 'fonts/OFL.txt', /Noto Project Authors/],
+    ['Bricolage Grotesque', 'fonts/OFL-BricolageGrotesque.txt', /Bricolage Grotesque Project Authors/],
+    ['Anek Devanagari', 'fonts/OFL-AnekDevanagari.txt', /Anek Project Authors/],
   ])('%s ships its SIL OFL 1.1 licence text', (_family, file, copyright) => {
     const text = fs.readFileSync(path.join(PUBLIC, file), 'utf8');
     expect(text).toMatch(copyright);
