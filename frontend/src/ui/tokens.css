@@ -50,8 +50,10 @@
 .rh{position:relative;min-height:100%;background:var(--bg);color:var(--ink);font-family:'Bricolage Grotesque','Anek Devanagari',system-ui,sans-serif;font-size:16px;line-height:1.4;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
 .rh[data-lang="hi"]{font-family:'Anek Devanagari','Bricolage Grotesque',system-ui,sans-serif;line-height:1.6}
 .rh *,.rh *::before,.rh *::after{box-sizing:border-box}
-.rh button,.rh input,.rh textarea{font:inherit;color:inherit}
-.rh button{border:0;background:none;padding:0;cursor:pointer}
+.rh :where(button){font:inherit;color:inherit}
+.rh :where(input){font:inherit;color:inherit}
+.rh :where(textarea){font:inherit;color:inherit}
+.rh :where(button){border:0;background:none;padding:0;cursor:pointer}
 .rh :focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .rh-aura{position:absolute;left:0;right:0;top:0;height:520px;background:var(--aura);pointer-events:none}
 .rh-aura--full{height:100%}
