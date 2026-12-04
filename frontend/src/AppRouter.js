@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { Suspense } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import LandingPage from './LandingPage';
 import App from './App';
@@ -9,6 +9,10 @@ import PasswordReset from './PasswordReset';
 import { getAccessToken } from './tokenStore';
 import { isNative } from './platform';
 import { PRIVACY_POLICY, TERMS } from './legalContent';
+
+// Development-only component gallery for the Rhythm redesign. The constant condition lets the bundler drop the
+// import (and its chunk) from production builds.
+const Gallery = process.env.NODE_ENV !== 'production' ? React.lazy(() => import('./ui/Gallery')) : null;
 
 // A stored session skips the marketing page; an expired one is handled by the app's own
 // session-expired flow once /app loads. In the native app the marketing page (English only) is skipped too:
@@ -49,6 +53,8 @@ function AppRouter() {
         <Route path="/app" element={<App />} />
         <Route path="/app/*" element={<App />} />
         
+        {Gallery && <Route path="/dev/ui" element={<Suspense fallback={null}><Gallery /></Suspense>} />}
+
         {/* Redirect any other routes to landing */}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

@@ -621,5 +621,9 @@
   "Google Play couldn't be opened. Please try again.": "Google Play खुल नहीं सका। कृपया फिर से कोशिश करें।",
   "Deleting your account does not cancel your Google Play subscription. Cancel it in Google Play first.": "अपना खाता हटाने से आपकी Google Play सदस्यता रद्द नहीं होती। पहले उसे Google Play में रद्द करें।",
   "Payment on hold": "भुगतान रुका हुआ है",
-  "Paused": "रोका गया"
+  "Paused": "रोका गया",
+  "Show": "दिखाएँ",
+  "Hide": "छिपाएँ",
+  "Less": "कम",
+  "More": "ज़्यादा"
 }
