@@ -17,9 +17,9 @@ from app.db_migrate import MigrationError, current_revision, head_revision, migr
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 TEST_POSTGRES_URL = os.environ.get("TEST_POSTGRES_URL", "")
-# Last revision before daily_logs and subscriptions were added.
+# Last revision before daily_logs, subscriptions and ai_reports were added.
 OLDER_REVISION = "f6a7b8c9d0e1"
-HEAD = "a1b2c3d4e5f6"
+HEAD = "b2c3d4e5f6a7"
 
 
 @pytest.fixture
@@ -75,12 +75,13 @@ def test_older_revision_runs_pending_migrations(sqlite_engine):
     Base.metadata.create_all(sqlite_engine)
     Base.metadata.tables["subscriptions"].drop(sqlite_engine)
     Base.metadata.tables["daily_logs"].drop(sqlite_engine)
+    Base.metadata.tables["ai_reports"].drop(sqlite_engine)
     stamp(sqlite_engine, OLDER_REVISION)
 
     assert migrate(sqlite_engine) == "upgraded"
 
     tables = set(inspect(sqlite_engine).get_table_names())
-    assert {"subscriptions", "daily_logs"} <= tables
+    assert {"subscriptions", "daily_logs", "ai_reports"} <= tables
     assert current_revision(sqlite_engine) == head_revision()
 
 

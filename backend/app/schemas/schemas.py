@@ -167,6 +167,22 @@ class ChatMessageResponse(BaseModel):
         from_attributes = True
 
 
+class AIReportCreate(BaseModel):
+    target_type: Literal["chat_message", "analysis"]
+    target_id: UUID
+    reason: Literal["harmful", "incorrect", "inappropriate", "not_helpful", "other"]
+    comment: Optional[str] = Field(default=None, max_length=500)
+
+    @field_validator("comment")
+    @classmethod
+    def blank_comment_is_none(cls, value):
+        value = (value or "").strip()
+        return value or None
+
+class AIReportResponse(BaseModel):
+    id: UUID
+    status: Literal["received"] = "received"
+
 class GoogleIdTokenRequest(BaseModel):
     id_token: str = Field(min_length=20, max_length=4096)
     accepted_privacy_policy: bool = False

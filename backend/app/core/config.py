@@ -123,6 +123,7 @@ class Settings(BaseSettings):
     AUTH_RATE_LIMIT: str = "10/minute"
     CHAT_RATE_LIMIT: str = "10/minute"
     CHAT_DAILY_LIMIT: int = 20
+    AI_REPORT_RATE_LIMIT: str = "10/minute"
     PRIVACY_POLICY_VERSION: str = "1.0"
     SUPPORT_EMAIL: str = ""
 
