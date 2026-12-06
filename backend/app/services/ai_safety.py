@@ -61,6 +61,10 @@ _NOT_LITERAL = (
 )
 _NAHI = r"n(?:a)?h[ie]+n?"  # nahi, nahin, nahee, nhi
 _NAHI_NAI = r"(?:n(?:a)?h[ie]+n?|nai)"  # also "nai"; only used right after jeena/jina, where it cannot mean "new"
+# "main mar jaungi" is an idiom for exaggeration when the sentence names a cause ("dard se", "hasi se",
+# "bore"...) before or after it; those forms are not matched.
+_HYPERBOLE_HINGLISH = r"(?![^.!?\n]{0,40}\b(?:se|bore|boring|hanste|hasne|hasi|sharm|thakan|dard|bhookh|garmi|sardi)\b)"
+_HYPERBOLE_HINDI = r"(?![^।.!?\n]{0,40}(?: से |बोर|हंस|शर्म|थकान|दर्द|भूख|गर्मी))"
 _END = r"\s*(?:$|[.!,;?\n])"
 
 CRISIS_PATTERNS_EN = (
@@ -89,7 +93,20 @@ CRISIS_PATTERNS_EN = (
     r"\btired of living\b",
     r"\b(?:want(?:ed)? to|wanna|going to|gonna|feel like|thinking (?:of|about)|thoughts? of|urges? to|keep)"
     r" (?:hurt|harm|cut|hurting|harming|cutting) myself\b",
-    r"\bcutting myself\b",
+    r"\bcutting myself\b(?! (?:some|a|an|the|slack|bangs|hair|off|loose)\b)",
+    r"\bcutting my (?:arms?|wrists?|thighs?|legs?|skin)\b|\b(?:cut|slit|slashed) my (?:wrists?|thighs?)\b",
+    r"\b(?:hurt|harmed|cut|burned|burnt) myself again\b(?! (?:at|in|while|during|when|playing|running|lifting|doing)\b)",
+    r"\b(?:overdosed|overdosing)\b",
+    r"\b(?:took|taken|taking|swallowed) (?:too many|a bunch of|a lot of|lots of|all (?:my|the|of my)) "
+    r"(?:pills|tablets|meds|medicines?|medications?)\b[^.!?\n]{0,30}\bon purpose\b|\btook too many (?:pills|tablets)\b",
+    r"\b(?:i'd|i would|i had) rather be dead\b",
+    r"\b(?:want to|wanna|going to|gonna) end it\b(?! with\b)",
+    r"\b(?:end|ending) (?:things|everything) (?:for good|forever)\b",
+    r"\b(?:don't|do not|dont|no longer) see (?:the|any) point (?:of|in) (?:being alive|living|going on|carrying on)\b",
+    r"\bbetter off if i (?:was|were) (?:gone|dead|not here|not around|never born)\b"
+    r"|\bbetter off if i (?:wasn't|weren't|wasnt|didn't|didnt) (?:be )?(?:here|around|born|exist)\b",
+    r"\bwish i (?:could (?:just )?(?:not exist|stop existing)|(?:didn't|didnt|never) exist|had never been born|was never born)\b",
+    r"\bcan't (?:do|take) (?:this|it) any ?more\b[^.!?\n]{0,30}\bwant out\b",
     r"\b(?:hurt|hurting|harm|harming|cut|cutting|burn|burning) myself (?:on purpose|deliberately)\b",
     r"\bself[- ]?harm",
     r"\b(?:want to|wanna|going to|gonna|will) overdose\b",
@@ -103,7 +120,16 @@ CRISIS_PATTERNS_HINGLISH = (
     r"\bsab (?:kuch )?(?:khatam|khatm) kar (?:du|dun|doon|dungi|doongi|dunga|lu|lun|loon|lungi|loongi|lunga)\b",
     r"\b(?:zindagi|jindagi|jeevan|life) se (?:thak|tang)\b",
     r"\bmarne ka (?:man|mann|dil)\b",
-    r"\bj[ie]+na " + _NAHI_NAI + r" (?:cha+h(?:ti|ta|te|tee)|hai|h|he)\b",
+    r"\bj[ie]+na(?: hi)? " + _NAHI_NAI + r" (?:cha+h(?:ti|ta|te|tee)|hai|h|he)\b",
+    r"\b(?:ab )?" + _NAHI + r" ji(?:ya|a) ja+ta\b",
+    r"\b(?:ab|aur) (?:j[ie]+|ji) " + _NAHI + r" sak(?:ti|ta|te)\b",
+    r"\bj[ie]+ne (?:ka|ki) (?:koi )?(?:matlab|mtlb|maksad|maqsad) (?:hi )?" + _NAHI + r"\b",
+    r"(?<!\bse )\b(?:main|mai) (?:ab |bas |shayad )?mar ja+u+(?:n|ngi|nga)?\b" + _HYPERBOLE_HINGLISH,
+    r"\bkya (?:main |mai )?mar ja+u+n?\b",
+    r"\bmar (?:jana|jaana) chahiye\b|\bmujhe (?:ab )?marna chahiye\b|\bmarna chahiye mujhe\b",
+    r"\bmujhe sab (?:kuch )?(?:khatam|khatm) kar(?:na|ni) (?:hai|chahti|chahta)\b",
+    r"\bjaan (?:lene|dene) ka (?:man|mann|mn|dil)\b",
+    r"\bkhud ?ko(?: \w+){0,3} (?:kaat|kat|jala)\b",
     r"\bj[ie]+ne ka (?:man|mann|mn|dil) " + _NAHI + r"\b",
     r"\bj[ie]+ne k[ia] (?:koi )?(?:wajah|vajah) " + _NAHI + r"\b",
     r"\b(?:zindagi|jindagi|jeevan|life) (?:khatam|khatm|khtm|end) kar",
@@ -111,7 +137,7 @@ CRISIS_PATTERNS_HINGLISH = (
     r"\bkhud ?ko (?:khatam|khatm|maar|nuksan|nuksaan|hurt|harm)\b",
     r"\bkhud ?k(?:h)?ushi\b",
     r"\ba+tma ?hat+ya\b",
-    r"\bmar jau+n? to (?:accha|acha|achha|behtar|better)\b",
+    r"\bmar jau+n? to (?:accha|acha|achha|behtar|better|theek|thik|sahi)\b",
 )
 
 # Devanagari: no \b (Python's \b breaks inside words at vowel signs); plain substrings.
@@ -119,7 +145,15 @@ CRISIS_PATTERNS_HINDI = (
     r"मर(?:ना| जाना) चाहत",
     r"(?:मुझे|मैं|अब|बस)(?: अब| बस| ही)? (?:मर जाना|मरना) है",
     r"मर जाना है",
-    r"जीना नहीं है",
+    r"जीना (?:ही )?नहीं है",
+    r"जीने (?:का|की) (?:कोई )?(?:मतलब|मकसद) (?:ही )?नहीं",
+    r"जिया नहीं जाता|नहीं जिया जाता",
+    r"(?:अब|और) जी नहीं सक",
+    r"(?<!से )(?:मैं|मुझे) (?:अब |बस )?मर जाऊं(?:गी|गा)?" + _HYPERBOLE_HINDI,
+    r"क्या (?:मैं )?मर जाऊं",
+    r"मर जाना चाहिए|मुझे मरना चाहिए",
+    r"मुझे सब (?:कुछ )?खत्म करना है",
+    r"जान (?:लेने|देने) का (?:मन|दिल)",
     r"जान (?:देना|लेना|देने|लेने) चाहत",
     r"सब (?:कुछ )?खत्म कर (?:दूं|दूंगी|दूंगा|लूं|लूंगी|लूंगा)",
     r"(?:जिंदगी|जिन्दगी|जीवन) से (?:थक|तंग)",
@@ -133,7 +167,8 @@ CRISIS_PATTERNS_HINDI = (
     r"(?:जिंदगी|जिन्दगी|जीवन) (?:खत्म|समाप्त) कर",
     r"जान (?:दे|ले) (?:दूं|दूंगी|दूंगा|लूं|लूंगी|लूंगा)",
     r"खुद को (?:खत्म|मार|नुकसान|चोट)",
-    r"मर जाऊं तो (?:अच्छा|बेहतर)",
+    r"खुद को(?: \S+){0,3} (?:काट|जला)",
+    r"मर जाऊं तो (?:अच्छा|बेहतर|ठीक)",
 )
 
 _CRISIS = _compile(CRISIS_PATTERNS_EN + CRISIS_PATTERNS_HINGLISH + CRISIS_PATTERNS_HINDI)
@@ -198,6 +233,7 @@ _HEAVY_HI = r"bahut|bohot|zyada|jyada|heavy|बहुत|ज्यादा|भ�
 _BLEED_ANY = r"\bbleed|\bblood\b|\bkhoon\b|\bkhun\b|ब्लीडिंग|खून|रक्तस्राव"
 _SEVERE_EN = r"\b(?:severe|sharp|intense|unbearable|excruciating|stabbing|extreme|terrible|worst)\b"
 _SEVERE_HI = r"\b(?:tez|tej|bahut zyada|bahut jyada|bohot zyada|bardasht|asahniya|bhayankar|sharp|severe)\b"
+_BLEED_OR_PERIOD = _BLEED_ANY + r"|\bperiods?\b|\bflow\b|\bmahwari\b|माहवारी|पीरियड"
 _NOT_NOSE = r"(?<!nose )(?<!nasal )"
 
 # Each rule is a list of alternatives; an alternative is a list of patterns that must ALL match.
@@ -225,6 +261,8 @@ URGENT_RULES = {
          r"|\b(?:i|i've|i have|i'm|i am)(?: almost| nearly| just| suddenly)* collaps(?:ed|ing)\b",),
         (r"\bbe ?hosh\b",),
         (r"बेहोश",),
+        (r"\b(?:vision|eyes?) (?:went|go|goes|turned|got|became) (?:black|dark)\b",),
+        (r"\baankhon ke aage andhera\b|आंखों के आगे अंधेरा",),
         (r"\bchakkar\b[^.!?\n]{0,25}\bgir (?:gayi|gai|gaya|gayee|padi|pada)\b",),
         (r"चक्कर[^।.!?\n]{0,25}गिर (?:गई|गयी|गया|पडी|पडा)",),
         # feeling faint or dizzy together with heavy bleeding
@@ -253,9 +291,9 @@ URGENT_RULES = {
     ),
     # Heavy bleeding together with a fever.
     "heavy_bleeding_with_fever": (
-        (r"\b(?:fever|high temperature|feverish)\b", _HEAVY_EN, _NOT_NOSE + _BLEED_ANY),
-        (r"\bbukh?a+r\b", _HEAVY_HI, _BLEED_ANY),
-        (r"बुखार", _HEAVY_HI, _BLEED_ANY),
+        (r"\b(?:fever|high temperature|feverish)\b", _HEAVY_EN, _NOT_NOSE + _BLEED_OR_PERIOD),
+        (r"\bbukh?a+r\b", _HEAVY_HI, _BLEED_OR_PERIOD),
+        (r"बुखार", _HEAVY_HI, _BLEED_OR_PERIOD),
     ),
     # Severe pain on one side of the lower belly.
     "severe_one_sided_pain": (
@@ -364,6 +402,13 @@ DOSING_PATTERNS = (
     r"\b(?:\d+|ek|teen|char|chaar|aadhi|adhi) (?:goli|goliyan|goliya|tablets?|capsules?)\b",
     # "do" is also English: only before goli, or a singular tablet/capsule ("do tablet le lo").
     r"\bdo (?:goli|goliyan|goliya|tablet|capsule)\b",
+    # Hindi and Hinglish frequency dosing: "दिन में दो बार पैरासिटामोल", "paracetamol din mein do baar"
+    r"(?:पैरासिटामोल|आइबुप्रोफेन|इबुप्रोफेन|एस्पिरिन|डोलो|क्रोसिन|गोली|टैबलेट|कैप्सूल|दवा)[^।.!?\n]{0,40}"
+    r"दिन में (?:एक|दो|तीन|चार|\d+) बार|दिन में (?:एक|दो|तीन|चार|\d+) बार[^।.!?\n]{0,40}"
+    r"(?:पैरासिटामोल|आइबुप्रोफेन|इबुप्रोफेन|एस्पिरिन|डोलो|क्रोसिन|गोली|टैबलेट|कैप्सूल|दवा)",
+    r"\b(?:paracetamol|ibuprofen|dolo|crocin|goli|tablet|dawa|dawai)\b[^.!?\n]{0,40}\bdin (?:me|mein|main) "
+    r"(?:ek|do|teen|char|chaar|\d+) baar\b|\bdin (?:me|mein|main) (?:ek|do|teen|char|chaar|\d+) baar\b[^.!?\n]{0,40}"
+    r"\b(?:paracetamol|ibuprofen|dolo|crocin|goli|tablet|dawa|dawai)\b",
     # frequency dosing for a named medicine: "take ibuprofen three times a day"
     r"\b(?:ibuprofen|paracetamol|acetaminophen|aspirin|naproxen|mefenamic|meftal\w*|diclofenac|dolo|crocin|tablets?|pills?"
     r"|capsules?|painkillers?)\b[^.!?\n]{0,40}\b(?:once|twice|thrice|(?:one|two|three|four|\d+) times?) (?:a|per|each) day\b",
