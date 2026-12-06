@@ -239,6 +239,40 @@ describe('switching mode starts a new chat session', () => {
     expect(screen.getByText('old answer')).toBeInTheDocument();
   });
 
+  const HISTORY = [
+    { id: '1', session_id: 'a', role: 'user', content: 'old question', created_at: '2026-10-01T10:00:00' },
+    { id: '2', session_id: 'a', role: 'assistant', content: 'old answer', created_at: '2026-10-01T10:00:05' },
+    { id: '3', session_id: 'b', role: 'user', content: 'newer question', created_at: '2026-10-02T10:00:00' },
+    { id: '4', session_id: 'b', role: 'assistant', content: 'newer answer', created_at: '2026-10-02T10:00:05' },
+  ];
+  const openOldItem = async () => {
+    API.chat.history.mockResolvedValue(HISTORY);
+    render(<ChatDrawer token="tok" onClose={jest.fn()} />);
+    await screen.findByText('newer answer');
+  };
+
+  test('Just talk first, then opening an older conversation and sending, starts a new session', async () => {
+    await openOldItem();
+    userEvent.click(screen.getByRole('button', { name: 'Just talk' }));
+    userEvent.click(screen.getByRole('button', { name: 'Conversation history' }));
+    userEvent.click(screen.getByText('old question'));
+    await ask('Rough day', { session_id: 's-talk', answer: 'Talk reply' });
+
+    expect(API.chat.send.mock.calls[0][0].mode).toBe('talk');
+    expect(API.chat.send.mock.calls[0][0].session_id).toBeUndefined();
+    expect(screen.getByText('old answer')).toBeInTheDocument();
+  });
+
+  test('a Health question send from an opened older conversation reuses its session id', async () => {
+    await openOldItem();
+    userEvent.click(screen.getByRole('button', { name: 'Conversation history' }));
+    userEvent.click(screen.getByText('old question'));
+    await ask('More about this', { session_id: 'a', answer: 'Health reply' });
+
+    expect(API.chat.send.mock.calls[0][0].mode).toBe('health');
+    expect(API.chat.send.mock.calls[0][0].session_id).toBe('a');
+  });
+
   test('without a switch the same session id is reused', async () => {
     await open();
     await ask('one', { session_id: 's1', answer: 'A1' });

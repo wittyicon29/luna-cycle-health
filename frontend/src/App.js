@@ -1415,7 +1415,7 @@ function ChatDrawer({ token, onClose }) {
                 sessions.map((s) => {
                   const firstUserMsg = s.messages.find(m => m.role === "user");
                   const title = firstUserMsg ? firstUserMsg.content : t("New Chat");
-                  return <div key={s.id} onClick={() => { if (s.id !== currentSessionId) sessionMode.current = mode; setCurrentSessionId(s.id); setHistOpen(false); }} className={`ch-item ${s.id === currentSessionId ? "on" : ""}`} {...(firstUserMsg ? { "data-i18n-ignore": "" } : {})}>{title?.slice(0, 44)}{title?.length > 44 ? "…" : ""}</div>
+                  return <div key={s.id} onClick={() => { if (s.id !== currentSessionId) sessionMode.current = "health"; /* the mode of an old conversation is not stored: treat it as health, so a Just talk send forks */ setCurrentSessionId(s.id); setHistOpen(false); }} className={`ch-item ${s.id === currentSessionId ? "on" : ""}`} {...(firstUserMsg ? { "data-i18n-ignore": "" } : {})}>{title?.slice(0, 44)}{title?.length > 44 ? "…" : ""}</div>
                 })}
             </div>
           </div>
