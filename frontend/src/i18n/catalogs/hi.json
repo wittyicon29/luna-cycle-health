@@ -626,5 +626,13 @@
   "Hide": "छिपाएँ",
   "Less": "कम",
   "More": "ज़्यादा",
-  "We couldn't find that answer. Please try again.": "वह जवाब नहीं मिला। कृपया दोबारा कोशिश करें।"
+  "We couldn't find that answer. Please try again.": "वह जवाब नहीं मिला। कृपया दोबारा कोशिश करें।",
+  "Chat mode": "चैट का तरीका",
+  "Just talk": "बस बात करें",
+  "Health question": "सेहत का सवाल",
+  "Tell Luna what's on your mind…": "Luna को बताएँ, मन में क्या है…",
+  "Luna is an AI, not a person or a therapist.": "Luna एक एआई है, कोई इंसान या थेरेपिस्ट नहीं।",
+  "You don't have to carry this alone": "आपको यह सब अकेले नहीं सहना है",
+  "Tele-MANAS is a free government helpline, open 24 hours, in Hindi and English.": "टेली-मानस एक मुफ़्त सरकारी हेल्पलाइन है, जो 24 घंटे हिंदी और अंग्रेज़ी में उपलब्ध है।",
+  "Call {number}": "{number} पर कॉल करें"
 }
