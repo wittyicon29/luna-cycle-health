@@ -53,7 +53,7 @@ def test_new_names_win_over_the_old_ones():
     assert s.chat_model == "new-model"
 
 
-@pytest.mark.parametrize("bad", ["", "api.groq.com/openai/v1", "ftp://llm.example.com", "https://", "https://a b",
+@pytest.mark.parametrize("bad", ["api.groq.com/openai/v1", "ftp://llm.example.com", "https://", "https://a b",
                                  "https://user:pw@llm.example.com/v1", "https://token@llm.example.com"])
 def test_base_url_must_be_an_http_url(bad):
     with pytest.raises(ValueError):
@@ -181,3 +181,9 @@ def test_no_provider_name_is_hard_coded_in_the_client():
     source = inspect.getsource(llm_module)
     assert "api.groq.com" not in source
     assert "call_qwen" not in source
+
+
+@pytest.mark.parametrize("blank", ["", "   "])
+def test_blank_base_url_means_the_groq_default(blank):
+    s = Settings(_env_file=None, CHAT_API_BASE_URL=blank)
+    assert s.CHAT_API_BASE_URL == "https://api.groq.com/openai/v1"

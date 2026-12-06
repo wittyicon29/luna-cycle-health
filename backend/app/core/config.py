@@ -278,6 +278,8 @@ class Settings(BaseSettings):
     @classmethod
     def _check_chat_api_base_url(cls, value):
         value = value.strip().rstrip("/")
+        if not value:
+            return "https://api.groq.com/openai/v1"  # CHAT_API_BASE_URL= in .env means "the default"
         if not re.fullmatch(r"https?://[^\s/]+(/\S*)?", value):
             raise ValueError("CHAT_API_BASE_URL must be an http(s) URL")
         if "@" in value.split("://", 1)[1].split("/", 1)[0]:
