@@ -157,8 +157,8 @@ safe; correct it with the reviewed text in [4.2](#42-proposed-replacement-sectio
   says Groq does not retain inference data by default, may log inputs/outputs up to 30 days for
   reliability or abuse investigation unless Zero Data Retention is enabled, and stores customer
   data in Google Cloud buckets in the United States; it does not state the training position on
-  that page. The Hugging Face side is less clear: see the endpoint concern in 7.3 (the request
-  may be routed to a third-party inference provider with its own terms).
+  that page. Nothing is sent to Hugging Face any more (the call was removed, 7.3 item 7); if the
+  provider is changed through `CHAT_API_BASE_URL`, read the new provider's terms the same way.
 
 **Recommendation: Option A at launch.** Over-disclosure is never a policy violation; an
 inaccurate "not shared" is. Revisit once both providers' data-processing terms are confirmed in
@@ -459,12 +459,15 @@ users consent again (open follow-up in the billing checklist).
 > AI features are optional and off until you allow them. If you allow them:
 > - **Chat:** your message, together with a short summary of your cycle (average length,
 >   variation, next expected period, number of cycles tracked), a few health-profile values (age,
->   pain severity, whether premenstrual symptoms affect daily life) and the latest insight
->   results, including any flagged risk factors, is sent to **Groq** to write a reply.
-> - **Insights:** your last six periods (dates, cycle length, flow, pain, symptoms; not your notes)
->   and your full health profile, including its optional note, are sent to **Hugging Face**
->   `<or the inference provider that actually serves the model>`; its result, with statistics
->   and the prediction range, is then sent to **Groq** to write the report.
+>   pain severity, whether premenstrual symptoms affect daily life), a body-mass figure worked out
+>   on our server (your weight and height are not sent) and the latest insight results, including
+>   any flagged risk factors, is sent to **Groq** `<or the configured chat provider>` to write a
+>   reply. This applies in "Health question" mode. The earlier messages of the same conversation
+>   (up to 8 question-and-answer pairs, bounded in length) are sent too, so Luna can follow the
+>   conversation. In "Just talk" mode no cycle or health-profile data is sent, only your messages.
+> - **Insights:** cycle statistics, the health-score breakdown, the prediction range and
+>   confidence are sent to **Groq** `<or the configured chat provider>` to write the report. Your
+>   individual periods, notes and health profile are not sent.
 > - We do not send your e-mail address or account id to these services. They may process the data
 >   on servers outside India (Groq states its servers are in the United States). `<Retention and
 >   training terms of each provider, once confirmed.>`
@@ -477,7 +480,7 @@ users consent again (open follow-up in the billing checklist).
 > - `<hosting provider>`, `<region>`: servers and database.
 > - `<e-mail provider>`: verification and password-reset e-mails (your e-mail address).
 > - Google: Sign in with Google (if you use it) and Google Play billing (purchases).
-> - Groq and Hugging Face: AI features, only with your consent (see above).
+> - Groq `<or the configured chat provider>`: AI features, only with your consent (see above).
 > - `<Only if SENTRY_DSN is set:>` `<error-reporting provider>`: technical error reports that
 >   contain no personal or health data.
 >
@@ -759,7 +762,7 @@ Owner-only steps are detailed in [`owner-setup-guide.md`](owner-setup-guide.md).
 - [ ] Application id chosen and applied with `scripts/android/rename-app-id.sh <app ID>`.
 - [ ] Play developer account created and verified (personal vs organisation, public address
       implications: owner guide 2).
-- [ ] Domain, DNS A record, hosting, SMTP, Groq/Hugging Face accounts, support mailbox
+- [ ] Domain, DNS A record, hosting, SMTP, Groq (chat provider) account, support mailbox
       (owner guide 5).
 - [ ] Upload keystore created and backed up twice (owner guide 4).
 
@@ -843,8 +846,9 @@ order. Details for each are in 7.3 and the sections referenced.
    edge-to-edge retest.
 2. Web frontend not hosted: e-mail sign-up and password reset cannot complete (the password is
    chosen on the web `/verify-email` page), no public privacy URL, no App Links.
-3. No in-app report/flag control for AI output (Play AI-Generated Content policy,
-   <https://support.google.com/googleplay/android-developer/answer/13985936>).
+3. Resolved in code: the in-app report control for AI output exists (7.3 #3; Play AI-Generated
+   Content policy, <https://support.google.com/googleplay/android-developer/answer/13985936>).
+   The owner still checks it on a phone build.
 4. `/account-deletion` page (`backend/app/api/legal.py:21-26`) gives the wrong in-app path (real:
    Profile → Privacy & data → Delete my account), no developer name, no retention/retained-data
    text, no subscription note (Play account deletion requirement,
@@ -854,15 +858,18 @@ order. Details for each are in 7.3 and the sections referenced.
 **Should fix before launch**
 
 6. Resolved: the Hugging Face MedGemma step is removed (7.3 #7).
-7. AI consent text and privacy policy understate what is sent: Insights sends up to six raw period
-   records plus the full profile including the free-text note, weight, height and sex; Groq also
-   gets analysis data; chat gets AI risk flags.
+7. The AI consent text and the privacy policy in the app still name Hugging Face and describe the
+   old data flow. This is now an over-statement, which is the safe direction, but it is inaccurate:
+   chat sends earlier messages of the conversation and a BMI figure in Health question mode (none
+   of the profile in Just talk), Insights sends statistics only, and nothing goes to Hugging Face.
+   Owner decision: apply the reviewed text in 4.2 (the consent text file is deliberately not
+   changed in code).
 8. Privacy policy lacks retention statements, a processors list and developer identity; it says
    "deleted immediately" while backups are kept up to 30 days.
 9. No log rotation (Caddy IP/path logs kept indefinitely).
 10. Unverified registrations are never purged.
 11. No reviewer access mechanism for paid features.
-12. Chat "BMI" is always N/A (bug in `backend/app/api/chat.py`).
+12. Resolved: chat BMI is now computed from the stored weight and height (`backend/app/api/chat.py`).
 
 **Nice to have**
 

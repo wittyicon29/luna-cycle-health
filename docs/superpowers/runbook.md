@@ -450,7 +450,7 @@ settings in `deploy/.env` choose it:
 
 | Setting | Meaning | Empty or unset |
 | --- | --- | --- |
-| `CHAT_API_BASE_URL` | base URL; the API posts to `<base>/chat/completions`; must be `https` outside development and testing | Groq (`https://api.groq.com/openai/v1`) |
+| `CHAT_API_BASE_URL` | base URL; the API posts to `<base>/chat/completions`; must be `https` outside development and testing | Groq (also when the line is present but blank) (`https://api.groq.com/openai/v1`) |
 | `CHAT_API_KEY` | API key for that endpoint | the older `GROQ_API_KEY` is used, but only while the endpoint is Groq; for any other provider set `CHAT_API_KEY` |
 | `CHAT_MODEL` | model id at that endpoint | the older `QWEN_MODEL` is used |
 
@@ -491,7 +491,9 @@ Behaviour to know:
   (`CRISIS_FOLLOWUP_CEILING_FACTOR` in `backend/app/api/chat.py`).
 - The server stores no mode per message. If a client reuses a session id after the user switches
   mode, "Just talk" could receive earlier "Health question" answers as history. The app starts a
-  new session whenever the user switches mode; any other client must do the same.
+  new session whenever the user switches mode, and when a "Just talk" message follows opening an
+  older conversation (the mode of an old conversation is unknown, so it counts as "Health
+  question"); any other client must do the same.
 
 **Reported answers.** Users can report a chat reply or an Insights report from the app. Each
 report is logged as one `AI output reported` warning line (ids and reason only) and stored
@@ -510,6 +512,10 @@ on the server and do not paste it elsewhere. A report is deleted with its accoun
 - The consent text and the privacy policy still name Hugging Face, which over-states sharing
   (`launch/store-prep.md`, 7.3 #6 and #7).
 - The Insights drawer still shows the MedGemma labels.
+- After a mode switch the crisis follow-up exemption from the daily limit does not carry to the
+  new session: the exemption is per session.
+- A chat reply that is blocked by the output check and regenerated can take up to about twice
+  `AI_TOTAL_TIMEOUT`.
 - A 429 from the rate limiter has no friendly message in the report dialog.
 
 ## Untested here
