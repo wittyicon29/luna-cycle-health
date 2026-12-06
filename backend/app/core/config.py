@@ -12,6 +12,13 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 DEFAULT_SECRET_KEY = "your-secret-key-change-in-production"
 APP_VERSION = "1.0.0"
 
+# Tele-MANAS, India's government mental-health helpline. The number and the description shown
+# with it ("free, open 24 hours, in Hindi and English") must be RE-VERIFIED against an official
+# source before launch (spec section 7, open item 2). This is the only place the number is
+# written: the crisis prompt, the fixed crisis reply and the `support` object the chat API sends
+# to the app (which builds its "Call" button from it) all read it from here.
+TELE_MANAS_HELPLINE = "14416"
+
 IPNetwork = Union[ipaddress.IPv4Network, ipaddress.IPv6Network]
 
 
