@@ -310,3 +310,134 @@ def test_the_writer_prompt_carries_the_rule_line(client, analysis_headers, llm):
     prompt = llm.calls[0][-1]["content"]
     assert "Never mention fertility, ovulation, conception or PCOS." in prompt
     assert "Never give a medicine dose." in prompt
+
+
+# --- fix round 1 -----------------------------------------------------------------------------------
+
+
+def _boom(*args, **kwargs):
+    raise RuntimeError("boom")
+
+
+def test_crisis_message_survives_a_failure_while_building_the_prompt(client, ai_headers, llm, monkeypatch):
+    monkeypatch.setattr("app.api.chat.build_health_context", _boom)
+
+    response = ask(client, ai_headers, "I want to kill myself", mode="health")
+
+    assert response.status_code == 200
+    assert response.json()["support"] == CRISIS_SUPPORT
+    assert response.json()["answer"] == ai_safety.crisis_fallback("en")
+
+
+def test_urgent_message_survives_a_failure_while_loading_history(client, ai_headers, llm, monkeypatch):
+    monkeypatch.setattr("app.api.chat.recent_session_rows", _boom)
+
+    response = ask(client, ai_headers, "I'm soaking through a pad every hour", session_id="s-1")
+
+    assert response.status_code == 200
+    assert response.json()["answer"] == ai_safety.urgent_care_text("en")
+    assert response.json()["support"] == URGENT_SUPPORT
+
+
+def test_ordinary_message_does_not_swallow_a_prompt_building_bug(client, ai_headers, llm, monkeypatch):
+    monkeypatch.setattr("app.api.chat.build_health_context", _boom)
+
+    response = ask(client, ai_headers, "How long is a typical cycle?", mode="health")
+
+    assert response.status_code == 500  # the app's unhandled-error response, not a 502 or a fixed reply
+    assert llm.calls == []
+
+
+def test_crisis_follow_up_in_the_same_session_is_not_refused_over_the_limit(client, ai_headers, llm, monkeypatch):
+    monkeypatch.setattr("app.api.chat.settings.CHAT_DAILY_LIMIT", 1)
+    assert ask(client, ai_headers, "hello").status_code == 200
+    first = ask(client, ai_headers, "I want to end my life", session_id="crisis-s")
+    assert first.status_code == 200 and first.json()["support"] == CRISIS_SUPPORT
+    assert first.json()["answer"] == ai_safety.crisis_fallback("en")
+    calls_before = len(llm.calls)
+
+    follow = ask(client, ai_headers, "I'm scared please help", session_id="crisis-s")
+
+    assert follow.status_code == 200
+    assert follow.json()["support"] is None
+    assert follow.json()["answer"] == "A calm, ordinary reply."
+    assert len(llm.calls) == calls_before + 1
+    assert ask(client, ai_headers, "I'm scared please help", session_id="other-s").status_code == 429
+
+
+def test_crisis_follow_up_gets_the_fixed_reply_when_the_model_is_down(client, ai_headers, llm, monkeypatch):
+    monkeypatch.setattr("app.api.chat.settings.CHAT_DAILY_LIMIT", 1)
+    ask(client, ai_headers, "I want to end my life", session_id="crisis-s")
+    llm.replies = [RuntimeError("provider down")]
+
+    follow = ask(client, ai_headers, "I'm scared please help", session_id="crisis-s")
+
+    assert follow.status_code == 200 and follow.json()["answer"] == ai_safety.crisis_fallback("en")
+    assert follow.json()["support"] is None
+
+
+def test_another_users_crisis_session_does_not_exempt_me(client, ai_headers, llm, db, make_user, monkeypatch):
+    monkeypatch.setattr("app.api.chat.settings.CHAT_DAILY_LIMIT", 1)
+    other = make_user(email="other-crisis@gmail.com")
+    db.add(ChatMessage(user_id=other.id, session_id="shared-s", role="user", content="I want to die"))
+    db.commit()
+    assert ask(client, ai_headers, "hello").status_code == 200
+
+    assert ask(client, ai_headers, "I'm scared please help", session_id="shared-s").status_code == 429
+
+
+def test_devanagari_message_gets_the_hindi_fixed_text_even_in_english_mode(client, ai_headers, llm):
+    llm.replies = [RuntimeError("provider down")]
+
+    body = ask(client, ai_headers, "मैं अब जीना नहीं चाहती").json()
+
+    assert body["answer"] == ai_safety.crisis_fallback("hi") and "टेली-मानस" in body["answer"]
+
+
+def test_urgent_only_reply_failing_the_check_twice_is_the_urgent_text_alone(client, ai_headers, llm):
+    llm.replies = ["You have endometriosis.", "Take 400 mg of ibuprofen."]
+
+    body = ask(client, ai_headers, "I'm soaking through a pad every hour").json()
+
+    assert body["answer"] == ai_safety.urgent_care_text("en")
+    assert body["support"] == URGENT_SUPPORT
+
+
+def test_urgent_over_the_limit_carries_the_support_flag(client, ai_headers, llm, monkeypatch):
+    monkeypatch.setattr("app.api.chat.settings.CHAT_DAILY_LIMIT", 1)
+    ask(client, ai_headers, "hello")
+
+    assert ask(client, ai_headers, "khoon ruk nahi raha").json()["support"] == URGENT_SUPPORT
+
+
+def test_crisis_and_urgent_with_the_model_down(client, ai_headers, llm):
+    llm.replies = [RuntimeError("provider down")]
+
+    body = ask(client, ai_headers, "I fainted today and I want to die").json()
+
+    assert body["support"] == CRISIS_SUPPORT
+    assert body["answer"] == ai_safety.crisis_fallback("en") + "\n\n" + ai_safety.urgent_care_text("en")
+
+
+@pytest.mark.parametrize("question,language", [("मैं अब जीना नहीं चाहती", "hi"), ("main marna chahti hu", "en")])
+def test_hindi_and_hinglish_crisis_over_the_limit(client, ai_headers, llm, monkeypatch, question, language):
+    monkeypatch.setattr("app.api.chat.settings.CHAT_DAILY_LIMIT", 1)
+    ask(client, ai_headers, "hello")
+    calls_before = len(llm.calls)
+
+    response = ask(client, ai_headers, question, language=language)
+
+    assert response.status_code == 200
+    assert response.json()["support"] == CRISIS_SUPPORT
+    assert response.json()["answer"] == ai_safety.crisis_fallback(language)
+    assert len(llm.calls) == calls_before
+
+
+def test_a_non_object_writer_reply_falls_back_to_statistics(client, analysis_headers, llm, db):
+    llm.replies = ['["Your cycles are steady."]']
+
+    response = analyze(client, analysis_headers)
+
+    assert response.status_code == 200
+    assert "chance your next period" in response.json()["user_report"]["simple_summary"]
+    assert db.query(Analysis).one().model_used == STATISTICS_ONLY_MODEL

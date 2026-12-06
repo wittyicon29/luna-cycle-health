@@ -360,6 +360,8 @@ Never mention fertility, ovulation, conception or PCOS. Never say or imply that 
             qwen_response = await self._within(
                 analysis_deadline, self.chat_completion(writer_messages, **qwen_kwargs))
             user_friendly = self.parse_llm_json(qwen_response)
+            if not isinstance(user_friendly, dict):
+                raise ValueError("the writer did not return a JSON object")
             violation = ai_safety.check_output(report_text(user_friendly))
             if violation:
                 raise UnsafeOutputError(violation)

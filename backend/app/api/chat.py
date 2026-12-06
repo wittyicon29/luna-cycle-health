@@ -1,4 +1,5 @@
 import logging
+import re
 import uuid
 from datetime import datetime, timedelta, timezone
 from typing import List, Optional, Tuple
@@ -106,6 +107,22 @@ def build_health_context(db: Session, user: User) -> str:
     return context
 
 
+DEVANAGARI = re.compile("[\u0900-\u097f]")
+
+
+def session_had_crisis_today(db: Session, user_id: UUID, session_id: str) -> bool:
+    """True when one of this user's messages in this session, sent today (IST), trips the crisis check."""
+    start_ist = datetime.now(IST).replace(hour=0, minute=0, second=0, microsecond=0)
+    start_utc = start_ist.astimezone(timezone.utc).replace(tzinfo=None)
+    rows = db.query(ChatMessage.content).filter(
+        ChatMessage.user_id == user_id,
+        ChatMessage.session_id == session_id,
+        ChatMessage.role == "user",
+        ChatMessage.created_at >= start_utc,
+    ).all()
+    return any(ai_safety.detect_crisis(content) for (content,) in rows)
+
+
 def recent_session_rows(db: Session, user_id: UUID, session_id: str, max_turns: int) -> List[Tuple[str, str]]:
     """(role, content) of the newest messages of this user's session, oldest first."""
     rows = db.query(ChatMessage).filter(
@@ -115,7 +132,7 @@ def recent_session_rows(db: Session, user_id: UUID, session_id: str, max_turns: 
     return [(m.role, m.content) for m in reversed(rows)]
 
 
-async def checked_completion(messages, question: str, fallback: str, **extra) -> str:
+async def checked_completion(messages, question: str, fallback: Optional[str], **extra) -> Optional[str]:
     """Ask the model, run the output check on its reply, regenerate once, then fall back.
 
     Raises whatever the first model call raises (the caller decides what an outage means). After
@@ -171,11 +188,18 @@ async def ask_question(
     # Safety checks on the user's own words, before the daily limit and before any model call.
     crisis = ai_safety.detect_crisis(payload.question)
     urgent = ai_safety.detect_urgent(payload.question) is not None
+    safety_hit = crisis or urgent
+    # Fixed texts follow the app language, or Hindi when the person wrote in Devanagari.
+    fixed_language = "hi" if payload.language == "en" and DEVANAGARI.search(payload.question) else payload.language
 
     # The daily limit is unchanged for ordinary messages. A message that trips a safety check is
-    # never answered with "limit reached": it gets the fixed reply below, without a model call.
+    # never answered with "limit reached": it gets the fixed reply below, without a model call. A
+    # follow-up in a session that had a crisis message today is not refused either (the person is
+    # still talking); it is answered by the model but carries no support flag of its own.
     over_limit = messages_sent_today(db, current_user.id) >= chat_daily_limit_for(current_user)
-    if over_limit and not (crisis or urgent):
+    follow_up = (over_limit and not safety_hit and bool(payload.session_id)
+                 and session_had_crisis_today(db, current_user.id, payload.session_id))
+    if over_limit and not safety_hit and not follow_up:
         raise HTTPException(
             status_code=429,
             detail="You've reached today's chat limit. It resets at midnight IST.",
@@ -185,46 +209,56 @@ async def ask_question(
     context = ""
     answer = None
 
-    if not over_limit:
-        # Earlier turns of this conversation. A session id the user does not own matches no rows.
-        history = []
-        if payload.session_id and settings.CHAT_HISTORY_TURNS > 0:
-            rows = recent_session_rows(db, current_user.id, payload.session_id, settings.CHAT_HISTORY_TURNS)
-            history = trim_history(rows, settings.CHAT_HISTORY_TURNS, settings.CHAT_HISTORY_MAX_CHARS)
-
-        if payload.mode == "health":
-            if payload.include_context:
-                context = build_health_context(db, current_user)
-            user_content = health_user_message(payload.question, context)
-        else:
-            # Just talk: the model is not given the user's cycle data at all.
-            user_content = payload.question
-
-        system_prompt = system_prompt_for(payload.mode, payload.language)
-        if crisis:
-            system_prompt = system_prompt + "\n\n" + ai_safety.crisis_instruction()
-        messages = [{"role": "system", "content": system_prompt}, *history, {"role": "user", "content": user_content}]
-
-        fallback = ai_safety.crisis_fallback(payload.language) if crisis else ai_safety.output_fallback(payload.language)
+    if not over_limit or follow_up:
+        building = True
         try:
+            # Earlier turns of this conversation. A session id the user does not own matches no rows.
+            history = []
+            if payload.session_id and settings.CHAT_HISTORY_TURNS > 0:
+                rows = recent_session_rows(db, current_user.id, payload.session_id, settings.CHAT_HISTORY_TURNS)
+                history = trim_history(rows, settings.CHAT_HISTORY_TURNS, settings.CHAT_HISTORY_MAX_CHARS)
+
+            if payload.mode == "health":
+                if payload.include_context:
+                    context = build_health_context(db, current_user)
+                user_content = health_user_message(payload.question, context)
+            else:
+                # Just talk: the model is not given the user's cycle data at all.
+                user_content = payload.question
+
+            system_prompt = system_prompt_for(payload.mode, payload.language)
+            if crisis:
+                system_prompt = system_prompt + "\n\n" + ai_safety.crisis_instruction()
+            messages = [{"role": "system", "content": system_prompt}, *history, {"role": "user", "content": user_content}]
+
+            if crisis or follow_up:
+                fallback = ai_safety.crisis_fallback(fixed_language)
+            elif urgent:
+                fallback = None  # the urgent-care text below stands alone
+            else:
+                fallback = ai_safety.output_fallback(fixed_language)
+            building = False
             # Devanagari needs more tokens; English keeps the default cap (no extra argument).
             extra = {"max_tokens": HINDI_MAX_TOKENS} if payload.language == "hi" else {}
             answer = await checked_completion(messages, payload.question, fallback, **extra)
         except Exception as exc:
             # Log the failure type only: the message may contain provider keys or user text.
             logger.error("Chat LLM call failed: %s", type(exc).__name__)
-            if not (crisis or urgent):
+            if not (safety_hit or follow_up):
+                if building:
+                    raise  # a bug in building the prompt is not a provider outage
                 raise HTTPException(
                     status_code=502,
                     detail="Luna is unavailable right now. Please try again in a moment.",
                 )
+            answer = None
 
     # No model reply (provider down, or over the daily limit) on a safety hit: the fixed texts.
     support = None
-    if answer is None and crisis:
-        answer = ai_safety.crisis_fallback(payload.language)
+    if answer is None and (crisis or follow_up):
+        answer = ai_safety.crisis_fallback(fixed_language)
     if urgent:
-        urgent_text = ai_safety.urgent_care_text(payload.language)
+        urgent_text = ai_safety.urgent_care_text(fixed_language)
         answer = urgent_text if answer is None else answer + "\n\n" + urgent_text
         support = dict(ai_safety.URGENT_SUPPORT)
     if crisis:
