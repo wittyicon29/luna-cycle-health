@@ -1296,14 +1296,10 @@ function ChatDrawer({ token, onClose }) {
   // "health" = Health question (answers use the user's logs); "talk" = Just talk (a listener, no cycle data).
   const [mode, setMode] = useState("health");
   const [dismissedSupport, setDismissedSupport] = useState([]);
-  // Set when the mode is switched mid-conversation: the next send opens a new server session (so answers from
-  // the other mode are not sent as history) while the messages already on screen stay visible.
-  const newSessionNext = useRef(false);
-  function switchMode(next) {
-    if (next === mode) return;
-    setMode(next);
-    newSessionNext.current = true;
-  }
+  // The mode the open conversation is in. When the mode differs at send time, the send opens a new server
+  // session (so answers from the other mode are not sent as history) while the messages on screen stay visible.
+  // Opening a history item adopts the current mode for it (its original mode is not stored).
+  const sessionMode = useRef("health");
   const bottomRef = useRef(null); const taRef = useRef(null);
 
   useEffect(() => {
@@ -1335,8 +1331,8 @@ function ChatDrawer({ token, onClose }) {
     setInput("");
     
     let activeSid = currentSessionId;
-    const carryOver = newSessionNext.current && activeSid ? currentMessages : null;
-    newSessionNext.current = false;
+    const carryOver = activeSid && sessionMode.current !== mode ? currentMessages : null;
+    sessionMode.current = mode;
     const isNew = !activeSid || !!carryOver;
     const tempSid = isNew ? 'temp-' + Date.now() : activeSid;
     if (isNew) setCurrentSessionId(tempSid);
@@ -1402,14 +1398,14 @@ function ChatDrawer({ token, onClose }) {
             <div className="ch-head">
               <span className="ch-lbl">{t("History")}</span>
               <button type="button" className="chat-hist-back" onClick={() => setHistOpen(false)}>{t("Back to chat")}</button>
-              <button className="new-chat-btn" aria-label={t("New chat")} onClick={() => { newSessionNext.current = false; setCurrentSessionId(null); setHistOpen(false); setInput(""); taRef.current?.focus(); }}>+</button>
+              <button className="new-chat-btn" aria-label={t("New chat")} onClick={() => { sessionMode.current = mode; setCurrentSessionId(null); setHistOpen(false); setInput(""); taRef.current?.focus(); }}>+</button>
             </div>
             <div className="ch-list">
               {sessions.length === 0 ? <div className="ch-empty">{t("No messages yet.")}<br />{t("Start a conversation.")}</div> :
                 sessions.map((s) => {
                   const firstUserMsg = s.messages.find(m => m.role === "user");
                   const title = firstUserMsg ? firstUserMsg.content : t("New Chat");
-                  return <div key={s.id} onClick={() => { newSessionNext.current = false; setCurrentSessionId(s.id); setHistOpen(false); }} className={`ch-item ${s.id === currentSessionId ? "on" : ""}`} {...(firstUserMsg ? { "data-i18n-ignore": "" } : {})}>{title?.slice(0, 44)}{title?.length > 44 ? "…" : ""}</div>
+                  return <div key={s.id} onClick={() => { if (s.id !== currentSessionId) sessionMode.current = mode; setCurrentSessionId(s.id); setHistOpen(false); }} className={`ch-item ${s.id === currentSessionId ? "on" : ""}`} {...(firstUserMsg ? { "data-i18n-ignore": "" } : {})}>{title?.slice(0, 44)}{title?.length > 44 ? "…" : ""}</div>
                 })}
             </div>
           </div>
@@ -1454,8 +1450,8 @@ function ChatDrawer({ token, onClose }) {
                       ))}
                     </div>
                   )}
-                  {m.support && !dismissedSupport.includes(m.id) && (
-                    <CrisisCard support={m.support} onDismiss={() => setDismissedSupport(ids => [...ids, m.id])} />
+                  {m.support && !dismissedSupport.includes(m.id != null ? `id:${m.id}` : `idx:${currentSessionId}:${i}`) && (
+                    <CrisisCard support={m.support} onDismiss={() => { setDismissedSupport(ids => [...ids, m.id != null ? `id:${m.id}` : `idx:${currentSessionId}:${i}`]); taRef.current?.focus(); }} />
                   )}
                 </div>
               ))}
@@ -1463,8 +1459,8 @@ function ChatDrawer({ token, onClose }) {
               <div ref={bottomRef} />
             </div>
             <div className="chat-mode" role="group" aria-label={t("Chat mode")}>
-              <button type="button" className={`chat-mode-btn${mode === "talk" ? " on" : ""}`} aria-pressed={mode === "talk"} onClick={() => switchMode("talk")}>{t("Just talk")}</button>
-              <button type="button" className={`chat-mode-btn${mode === "health" ? " on" : ""}`} aria-pressed={mode === "health"} onClick={() => switchMode("health")}>{t("Health question")}</button>
+              <button type="button" className={`chat-mode-btn${mode === "talk" ? " on" : ""}`} aria-pressed={mode === "talk"} onClick={() => setMode("talk")}>{t("Just talk")}</button>
+              <button type="button" className={`chat-mode-btn${mode === "health" ? " on" : ""}`} aria-pressed={mode === "health"} onClick={() => setMode("health")}>{t("Health question")}</button>
             </div>
             <div className="chat-in">
               <textarea ref={taRef} value={input} onChange={e => setInput(e.target.value)}
