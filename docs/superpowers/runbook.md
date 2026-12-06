@@ -359,6 +359,7 @@ to commit SHAs, superseded PR runs cancelled):
 | `scripts/restore_db.sh` | verified restore, direct or `--compose` ([sections 4.3](#43-monthly-restore-drill), [5](#5-restore-procedure-production)) |
 | `backend/scripts/rotate_encryption_keys.py` | re-encrypt under the newest key ([section 3](#3-encryption-key-rotation)) |
 | `backend/scripts/migrate.py` | schema bootstrap/upgrade; the compose `migrate` job (`--stamp-existing` for old `create_all` databases, see `deploy/README.md`) |
+| `backend/scripts/list_ai_reports.py` | read-only list of reported AI answers for review (`--limit`, `--since`, `--reason`) |
 | `deploy/smoke.sh` | post-deploy checks through the proxy |
 | `scripts/ci/audit_gate.py` | dependency audit allowlist gate (CI) |
 | `scripts/android/setup-tooling.sh` | installs the Android build tooling in `.android-tooling/` |

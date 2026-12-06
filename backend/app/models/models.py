@@ -36,6 +36,7 @@ class User(Base):
     medications = relationship("Medication", back_populates="user", cascade="all, delete-orphan")
     daily_logs = relationship("DailyLog", back_populates="user", cascade="all, delete-orphan")
     subscription = relationship("Subscription", back_populates="user", cascade="all, delete-orphan", uselist=False)
+    ai_reports = relationship("AIReport", back_populates="user", cascade="all, delete-orphan")
 
 class Period(Base):
     __tablename__ = "periods"
@@ -164,3 +165,25 @@ class ConsentRecord(Base):
     created_at = Column(DateTime, default=datetime.utcnow)
 
     user = relationship("User", back_populates="consents")
+
+
+class AIReport(Base):
+    """A user's report of one AI output: a Luna chat reply or an insights analysis.
+
+    content_snapshot is a copy of the reported text taken when the report is made, so the report
+    stays readable after the original is changed or removed. target_id has no foreign key for the
+    same reason. One report per user and target (the unique constraint makes the API idempotent).
+    """
+    __tablename__ = "ai_reports"
+    __table_args__ = (UniqueConstraint("user_id", "target_type", "target_id", name="uq_ai_reports_user_target"),)
+
+    id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    user_id = Column(UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    target_type = Column(String, nullable=False)  # "chat_message" or "analysis"
+    target_id = Column(UUID(as_uuid=True), nullable=False)
+    reason = Column(String, nullable=False)
+    comment = Column(EncryptedText)
+    content_snapshot = Column(EncryptedText, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    user = relationship("User", back_populates="ai_reports")

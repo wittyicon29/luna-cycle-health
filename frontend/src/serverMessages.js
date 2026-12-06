@@ -36,6 +36,8 @@ export function serverMessageCatalog() {
     // chat
     t("You've reached today's chat limit. It resets at midnight IST."),
     t('Luna is unavailable right now. Please try again in a moment.'),
+    // AI reports
+    t("We couldn't find that answer. Please try again."),
     // analysis
     t('Log at least two periods (about a month apart) so Luna can find your pattern.'),
     t('No analysis found'),

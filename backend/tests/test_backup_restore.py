@@ -35,6 +35,7 @@ from app.core import crypto_types
 from app.core.database import Base
 from app.core.encryption import EncryptionService
 from app.models.models import (
+    AIReport,
     Analysis,
     ChatMessage,
     DailyLog,
@@ -136,13 +137,16 @@ def seed(engine, service, rows=ROWS, start=0):
                     Questionnaire(user_id=user.id, responses={"pain": {"note": f"{SENTINEL} q{i}"}}),
                     Analysis(user_id=user.id, input_data={"cycle": f"{SENTINEL} {i}"}, llm_response=f"{SENTINEL} answer {i}"),
                     ChatMessage(user_id=user.id, session_id="s", role="user", content=f"{SENTINEL} chat {i}"),
+                    AIReport(user_id=user.id, target_type="chat_message", target_id=uuid.uuid4(), reason="other",
+                             comment=f"{SENTINEL} comment {i}", content_snapshot=f"{SENTINEL} snapshot {i}"),
                 ]
             )
         session.commit()
 
 
 MODEL_FIELDS = [(Period, "notes"), (Medication, "name"), (Subscription, "purchase_token"), (DailyLog, "data"),
-                (Questionnaire, "responses"), (Analysis, "input_data"), (Analysis, "llm_response"), (ChatMessage, "content")]
+                (Questionnaire, "responses"), (Analysis, "input_data"), (Analysis, "llm_response"), (ChatMessage, "content"),
+                (AIReport, "comment"), (AIReport, "content_snapshot")]
 
 
 def app_view(engine, service):

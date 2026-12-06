@@ -24,7 +24,7 @@ from .core.middleware import (
     cors_options,
     unhandled_exception_handler,
 )
-from .api import auth, periods, questionnaire, analysis, chat, email_verification, consents, account, legal, medications, daily_logs, billing
+from .api import auth, periods, questionnaire, analysis, chat, email_verification, consents, account, legal, medications, daily_logs, billing, ai_reports
 
 configure_logging()
 logger = logging.getLogger(__name__)
@@ -99,6 +99,7 @@ app.include_router(account.router, prefix="/api/v1")
 app.include_router(medications.router, prefix="/api/v1")
 app.include_router(daily_logs.router, prefix="/api/v1")
 app.include_router(billing.router, prefix="/api/v1")
+app.include_router(ai_reports.router, prefix="/api/v1")
 app.include_router(legal.router)
 
 @app.get("/")
