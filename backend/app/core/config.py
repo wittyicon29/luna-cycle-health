@@ -268,6 +268,8 @@ class Settings(BaseSettings):
         value = value.strip().rstrip("/")
         if not re.fullmatch(r"https?://[^\s/]+(/\S*)?", value):
             raise ValueError("CHAT_API_BASE_URL must be an http(s) URL")
+        if "@" in value.split("://", 1)[1].split("/", 1)[0]:
+            raise ValueError("CHAT_API_BASE_URL must not contain credentials")
         return value
 
     @model_validator(mode="after")
@@ -279,7 +281,11 @@ class Settings(BaseSettings):
 
     @property
     def chat_api_key(self) -> str:
-        return self.CHAT_API_KEY.strip() or self.GROQ_API_KEY
+        key = self.CHAT_API_KEY.strip()
+        if key:
+            return key
+        # The old Groq key is only ever sent to Groq, never to a provider the operator switched to.
+        return self.GROQ_API_KEY if self.CHAT_API_BASE_URL == "https://api.groq.com/openai/v1" else ""
 
     @property
     def chat_model(self) -> str:

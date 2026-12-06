@@ -53,7 +53,8 @@ def test_new_names_win_over_the_old_ones():
     assert s.chat_model == "new-model"
 
 
-@pytest.mark.parametrize("bad", ["", "api.groq.com/openai/v1", "ftp://llm.example.com", "https://", "https://a b"])
+@pytest.mark.parametrize("bad", ["", "api.groq.com/openai/v1", "ftp://llm.example.com", "https://", "https://a b",
+                                 "https://user:pw@llm.example.com/v1", "https://token@llm.example.com"])
 def test_base_url_must_be_an_http_url(bad):
     with pytest.raises(ValueError):
         Settings(_env_file=None, CHAT_API_BASE_URL=bad)
@@ -107,6 +108,24 @@ def test_out_of_the_box_it_still_calls_groq_with_the_old_settings(monkeypatch):
 
     body = json.loads(request.content)
     assert body["model"] == "qwen/qwen3-32b" and body["max_tokens"] == 2048
+
+
+def test_the_old_groq_key_is_never_sent_to_another_provider(monkeypatch):
+    monkeypatch.setattr(settings, "CHAT_API_BASE_URL", "https://llm.example.com/v1")
+    monkeypatch.setattr(settings, "CHAT_API_KEY", "")
+    monkeypatch.setattr(settings, "GROQ_API_KEY", "gsk_old")
+    assert settings.chat_api_key == ""
+    service, seen = make_service(reply("fine"))
+    asyncio.run(service.chat_completion(MESSAGES))
+    (request,) = seen
+    assert "gsk_old" not in request.headers["authorization"]
+    assert request.headers["authorization"] == "Bearer "  # same unconfigured behaviour as an empty key today
+
+
+def test_groq_key_fallback_applies_only_to_the_default_url():
+    assert Settings(_env_file=None, GROQ_API_KEY="gsk_old").chat_api_key == "gsk_old"
+    other = Settings(_env_file=None, GROQ_API_KEY="gsk_old", CHAT_API_BASE_URL="https://llm.example.com/v1")
+    assert other.chat_api_key == ""
 
 
 # --- thinking text ---------------------------------------------------------------------------------
