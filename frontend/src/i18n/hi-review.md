@@ -22,8 +22,8 @@ Edit the Hindi text in `src/i18n/catalogs/hi.json` (the English sentence is the 
 | 2 | To answer your questions and generate insights, Luna sends your messages, a summary of your recent cycle data and your health profile to third-party AI services (Groq and Hugging Face). They may process this data on servers outside India. | आपके सवालों के जवाब देने और इनसाइट्स तैयार करने के लिए Luna आपके संदेश, आपके हाल के चक्र के डेटा का सारांश और आपकी स्वास्थ्य प्रोफ़ाइल तीसरे पक्ष की एआई सेवाओं (Groq और Hugging Face) को भेजती है। ये सेवाएँ इस डेटा को भारत के बाहर के सर्वरों पर प्रोसेस कर सकती हैं। | AiConsentModal.js:22 | consent text, translated literally; "Luna ... sends" uses feminine verb forms; reviewer to confirm "तीसरे पक्ष की एआई सेवाओं" |
 | 3 | Allow AI features? | एआई सुविधाओं की अनुमति दें? | AiConsentModal.js:27 |  |
 | 4 | This is optional. You can withdraw your consent any time in Profile → Privacy & data. Cycle tracking works without it. | यह वैकल्पिक है। आप प्रोफ़ाइल → गोपनीयता और डेटा में जाकर किसी भी समय अपनी सहमति वापस ले सकते हैं। इसके बिना भी चक्र ट्रैकिंग काम करती है। | AiConsentModal.js:32 |  |
-| 5 | Not now | अभी नहीं | AiConsentModal.js:36, CrisisCard.js:18, Paywall.js:140 |  |
-| 6 | Saving… | सहेजा जा रहा है… | AiConsentModal.js:37, App.js:1194, App.js:2013 +1 more |  |
+| 5 | Not now | अभी नहीं | AiConsentModal.js:36, CrisisCard.js:21, Paywall.js:140 |  |
+| 6 | Saving… | सहेजा जा रहा है… | AiConsentModal.js:37, App.js:1194, App.js:2009 +1 more |  |
 | 7 | Allow AI features | एआई सुविधाओं की अनुमति दें | AiConsentModal.js:37, PrivacyPanel.js:64 |  |
 | 8 | Menstrual | माहवारी | App.js:70 | phase names use माहवारी / फॉलिक्युलर / ओव्यूलेशन / ल्यूटियल (the transliterated medical terms are what Hindi health apps show); territory names (घाटी, चढ़ाई, शिखर, वापसी) are literal i18n-note: the tip says the body is "releasing and renewing"; kept close to literal and non-clinical |
 | 9 | The Valley | घाटी | App.js:70 | phase names use माहवारी / फॉलिक्युलर / ओव्यूलेशन / ल्यूटियल (the transliterated medical terms are what Hindi health apps show); territory names (घाटी, चढ़ाई, शिखर, वापसी) are literal i18n-note: the tip says the body is "releasing and renewing"; kept close to literal and non-clinical |
@@ -33,7 +33,7 @@ Edit the Hindi text in `src/i18n/catalogs/hi.json` (the English sentence is the 
 | 13 | The Ascent | चढ़ाई | App.js:71 |  |
 | 14 | Days 6–13 | दिन 6–13 | App.js:71 |  |
 | 15 | Energy rises. Perfect for new projects, social activities and bold decisions. | ऊर्जा बढ़ती है। नए काम शुरू करने, लोगों से मिलने-जुलने और साहसी फ़ैसले लेने के लिए अच्छा समय। | App.js:71 |  |
-| 16 | Ovulation | ओव्यूलेशन | App.js:72, App.js:1786 |  |
+| 16 | Ovulation | ओव्यूलेशन | App.js:72, App.js:1782 |  |
 | 17 | The Summit | शिखर | App.js:72 |  |
 | 18 | Day 14± | दिन 14± | App.js:72 |  |
 | 19 | Energy and confidence often peak around now. Notice how your body feels. | ऊर्जा और आत्मविश्वास अक्सर इसी समय के आसपास सबसे ज़्यादा होते हैं। ध्यान दें कि आपका शरीर कैसा महसूस कर रहा है। | App.js:72 |  |
@@ -45,7 +45,7 @@ Edit the Hindi text in `src/i18n/catalogs/hi.json` (the English sentence is the 
 | 25 | Log a period to calibrate your journey map. | अपनी यात्रा का नक्शा बनाने के लिए एक माहवारी दर्ज करें। | App.js:75 | "Uncharted" (a map not yet drawn) is अज्ञात (unknown); unsure whether "अनदेखा" or "अज्ञात" reads better |
 | 26 | Set up your health profile | अपनी स्वास्थ्य प्रोफ़ाइल बनाएँ | App.js:562 |  |
 | 27 | Optional: add your health profile from the banner or Profile → Health Profile so insights can feel more personal. It’s context, not a diagnosis. | वैकल्पिक: बैनर से या प्रोफ़ाइल → स्वास्थ्य प्रोफ़ाइल में जाकर अपनी स्वास्थ्य प्रोफ़ाइल जोड़ें, ताकि इनसाइट्स आपके लिए और व्यक्तिगत हों। यह संदर्भ है, निदान नहीं। | App.js:564 | "Profile → Health Profile" must match the Hindi names of the Profile screen and its Health Profile section (translated in a later task) |
-| 28 | Health Profile | स्वास्थ्य प्रोफ़ाइल | App.js:565, App.js:1924 |  |
+| 28 | Health Profile | स्वास्थ्य प्रोफ़ाइल | App.js:565, App.js:1920 |  |
 | 29 | Your cycle journey map | आपके मासिक चक्र की यात्रा का नक्शा | App.js:568 |  |
 | 30 | Scroll sideways to explore past and predicted cycles. Hover over coloured bands to see which phase you're in and what it means for energy, mood and focus. | पिछले और अनुमानित चक्र देखने के लिए दाएँ-बाएँ स्क्रोल करें। रंगीन पट्टियों पर कर्सर ले जाकर देखें कि आप किस चरण में हैं और इसका ऊर्जा, मूड और ध्यान पर क्या असर पड़ता है। | App.js:569 |  |
 | 31 | Journey Canvas | यात्रा कैनवस | App.js:570 |  |
@@ -54,10 +54,10 @@ Edit the Hindi text in `src/i18n/catalogs/hi.json` (the English sentence is the 
 | 34 | Log Periods | माहवारी दर्ज करें | App.js:575 |  |
 | 35 | AI health insights | एआई स्वास्थ्य इनसाइट्स | App.js:578 |  |
 | 36 | In Insights, Luna analyses your last cycles to explain regularity, predicted dates and key patterns, with clear recommendations in everyday language. | इनसाइट्स में Luna आपके पिछले चक्रों का विश्लेषण करके नियमितता, अनुमानित तारीखें और मुख्य पैटर्न समझाती है, साथ ही सरल भाषा में स्पष्ट सुझाव देती है। | App.js:579 |  |
-| 37 | AI Analysis | एआई विश्लेषण | App.js:580, App.js:1729 |  |
+| 37 | AI Analysis | एआई विश्लेषण | App.js:580, App.js:1725 |  |
 | 38 | Chat with Luna | Luna से चैट करें | App.js:583 |  |
 | 39 | Use Chat for questions about cramps, cycle changes or patterns you’re worried about. Luna will reference your data when available, but never diagnose. | ऐंठन, चक्र में बदलाव या ऐसे पैटर्न के बारे में जिनको लेकर आप चिंतित हैं, सवाल पूछने के लिए चैट का उपयोग करें। डेटा उपलब्ध होने पर Luna उसका संदर्भ लेगी, लेकिन कभी निदान नहीं करेगी। | App.js:585 | "never diagnose" is translated literally on purpose (health disclaimer); keep it unsoftened |
-| 40 | Chat | चैट | App.js:586, App.js:2311 |  |
+| 40 | Chat | चैट | App.js:586, App.js:2307 |  |
 | 41 | Welcome tour | स्वागत टूर | App.js:606 |  |
 | 42 | Meet your Luna journey | अपनी Luna यात्रा को जानें | App.js:608 |  |
 | 43 | Skip | छोड़ें | App.js:610 |  |
@@ -103,7 +103,7 @@ Edit the Hindi text in `src/i18n/catalogs/hi.json` (the English sentence is the 
 | 83 | NOW | अभी | App.js:1077 |  |
 | 84 | Luna, your companion. Tap to hear a tip. | Luna, आपकी साथी। टिप सुनने के लिए टैप करें। | App.js:1083 |  |
 | 85 | {icon} {phase} · {territory} | {icon} {phase} · {territory} | App.js:1111 |  |
-| 86 | Close | बंद करें | App.js:1127, App.js:1397, App.js:1732 +5 more |  |
+| 86 | Close | बंद करें | App.js:1127, App.js:1393, App.js:1728 +5 more |  |
 | 87 | Logged Period | दर्ज की गई माहवारी | App.js:1130 |  |
 | 88 | Ended: {date} | समाप्त: {date} | App.js:1132 |  |
 | 89 | Pain: {level}/10 | दर्द: {level}/10 | App.js:1134 |  |
@@ -118,9 +118,9 @@ Edit the Hindi text in `src/i18n/catalogs/hi.json` (the English sentence is the 
 | 98 | Start Date * | आरंभ तिथि * | App.js:1196 |  |
 | 99 | End Date | समाप्ति तिथि | App.js:1197 |  |
 | 100 | Flow Intensity | रक्तस्राव की मात्रा | App.js:1199 |  |
-| 101 | Light | हल्का | App.js:1199, App.js:1994 |  |
+| 101 | Light | हल्का | App.js:1199, App.js:1990 |  |
 | 102 | Medium | मध्यम | App.js:1199 |  |
-| 103 | Heavy | भारी | App.js:1199, App.js:1994 |  |
+| 103 | Heavy | भारी | App.js:1199, App.js:1990 |  |
 | 104 | Pain Level | दर्द का स्तर | App.js:1201 |  |
 | 105 | Symptoms | लक्षण | App.js:1204, DaySheet.js:321 |  |
 | 106 | Notes | नोट | App.js:1205, launcherAppearance.js:21 | shares the catalog entry "Notes" = नोट used elsewhere; unsure "नोट्स" would read better as an app name |
@@ -142,142 +142,142 @@ Edit the Hindi text in `src/i18n/catalogs/hi.json` (the English sentence is the 
 | 122 | When will my next period arrive? | मेरी अगली माहवारी कब आएगी? | App.js:1288 |  |
 | 123 | Tips for managing cramps | ऐंठन से राहत के लिए सुझाव | App.js:1289 |  |
 | 124 | Is my cycle regular? | क्या मेरा चक्र नियमित है? | App.js:1290 |  |
-| 125 | Conversation history | बातचीत का इतिहास | App.js:1395 |  |
-| 126 | History | इतिहास | App.js:1395, App.js:1403, App.js:1762 |  |
-| 127 | AI companion | एआई साथी | App.js:1396 |  |
-| 128 | Back to chat | चैट पर वापस जाएँ | App.js:1404 |  |
-| 129 | New chat | नई चैट | App.js:1405 |  |
-| 130 | No messages yet. | अभी कोई संदेश नहीं। | App.js:1408 |  |
-| 131 | Start a conversation. | बातचीत शुरू करें। | App.js:1408 |  |
-| 132 | New Chat | नई चैट | App.js:1411 |  |
-| 133 | You | आप | App.js:1420 |  |
-| 134 | Hey there! 👋 I'm Luna. I can help you understand your cycle, your symptoms and how you're feeling. <br>  <br> What's on your mind today? 💜 | नमस्ते! 👋 मैं Luna हूँ। मैं आपके चक्र, आपके लक्षणों और आप कैसा महसूस कर रहे हैं, यह समझने में मदद कर सकती हूँ। <br>  <br> आज आपके मन में क्या है? 💜 | App.js:1422 |  |
-| 135 | ⚠ Error: {message} | ⚠ त्रुटि: {message} | App.js:1423 |  |
-| 136 | Chat mode | चैट का तरीका | App.js:1465 |  |
-| 137 | Just talk | बस बात करें | App.js:1466 |  |
-| 138 | Health question | सेहत का सवाल | App.js:1467 |  |
-| 139 | Tell Luna what's on your mind… | Luna को बताएँ, मन में क्या है… | App.js:1472 |  |
-| 140 | Ask Luna about your cycle… | Luna से अपने चक्र के बारे में पूछें… | App.js:1472 |  |
-| 141 | Send | भेजें | App.js:1477 |  |
-| 142 | Luna is an AI, not a person or a therapist. | Luna एक एआई है, कोई इंसान या थेरेपिस्ट नहीं। | App.js:1482 |  |
-| 143 | Luna is an AI companion, not a doctor. For medical concerns, please see a clinician. | Luna एक एआई साथी है, डॉक्टर नहीं। चिकित्सा संबंधी चिंताओं के लिए कृपया किसी चिकित्सक से मिलें। | App.js:1483 |  |
-| 144 | high | उच्च | App.js:1496 |  |
-| 145 | medium | मध्यम | App.js:1497, symptoms.js:29 |  |
-| 146 | low | निम्न | App.js:1498 |  |
-| 147 | none | कोई नहीं | App.js:1499 |  |
-| 148 | excellent | उत्कृष्ट | App.js:1500 |  |
-| 149 | good | अच्छी | App.js:1501 |  |
-| 150 | fair | ठीक-ठाक | App.js:1502 |  |
-| 151 | limited | सीमित | App.js:1503 |  |
-| 152 | insufficient | अपर्याप्त | App.js:1504 |  |
-| 153 | Key Insights | मुख्य इनसाइट्स | App.js:1528 |  |
-| 154 | Why This Result | यह नतीजा क्यों | App.js:1541 |  |
-| 155 | Recommendations | सुझाव | App.js:1554 |  |
-| 156 | Prediction Notice | अनुमान संबंधी सूचना | App.js:1568 |  |
-| 157 | Medical Analysis (MedGemma) | चिकित्सीय विश्लेषण (MedGemma) | App.js:1580 |  |
-| 158 | Clinical Findings: | चिकित्सीय निष्कर्ष: | App.js:1584 |  |
-| 159 | Risk Factors: | जोखिम कारक: | App.js:1596 |  |
-| 160 | Medical Recommendations: | चिकित्सीय सुझाव: | App.js:1608 |  |
-| 161 | Urgency Level: {level} | ध्यान देने की ज़रूरत: {level} | App.js:1630 |  |
-| 162 | Consider consulting with a healthcare provider soon. | जल्द ही किसी डॉक्टर या स्वास्थ्य विशेषज्ञ से सलाह लेने पर विचार करें। | App.js:1632 |  |
-| 163 | Monitor symptoms and consult if they worsen. | लक्षणों पर नज़र रखें और बढ़ने पर डॉक्टर से सलाह लें। | App.js:1632 |  |
-| 164 | What to Expect | आगे क्या हो सकता है | App.js:1642 |  |
-| 165 | Next Steps | अगले कदम | App.js:1652 |  |
-| 166 | When to See a Doctor | डॉक्टर को कब दिखाएँ | App.js:1672 |  |
-| 167 | Analysing… | विश्लेषण हो रहा है… | App.js:1731 |  |
-| 168 | Run Analysis | विश्लेषण चलाएँ | App.js:1731, App.js:1810 |  |
-| 169 | Loading analyses… | विश्लेषण लोड हो रहे हैं… | App.js:1736 |  |
-| 170 | Running MedGemma… | MedGemma चल रहा है… | App.js:1738 |  |
-| 171 | 5–15 seconds | 5–15 सेकंड | App.js:1738 |  |
-| 172 | Overview | सारांश | App.js:1750 |  |
-| 173 | Needs 3+ cycles for a score | स्कोर के लिए 3+ चक्र ज़रूरी हैं | App.js:1771 |  |
-| 174 | Avg Cycle | औसत चक्र | App.js:1774, TodayCard.js:67 |  |
-| 175 | {days}d | {days} दिन | App.js:1774, TodayCard.js:39, TodayCard.js:66 |  |
-| 176 | Regularity | नियमितता | App.js:1775 |  |
-| 177 | Next Period | अगली माहवारी | App.js:1779 |  |
-| 178 | Range | संभावित तारीखें | App.js:1782 |  |
-| 179 | Confidence | विश्वसनीयता | App.js:1789 |  |
-| 180 | {level} ({percentage}%) | {level} ({percentage}%) | App.js:1791 |  |
-| 181 | Data Quality | डेटा की गुणवत्ता | App.js:1797 |  |
-| 182 | No insights yet. | अभी कोई इनसाइट नहीं। | App.js:1808 |  |
-| 183 | Log at least two periods (about a month apart), then tap {action}. | कम से कम दो माहवारी दर्ज करें (लगभग एक महीने के अंतर पर), फिर {action} पर टैप करें। | App.js:1809 |  |
-| 184 | Cycle health analysis | चक्र स्वास्थ्य विश्लेषण | App.js:1834 |  |
-| 185 | Analysis | विश्लेषण | App.js:1834 |  |
-| 186 | Score {score}/100 | स्कोर {score}/100 | App.js:1840 |  |
-| 187 | Next period: {date} | अगली माहवारी: {date} | App.js:1843 |  |
-| 188 | Risk flags: | जोखिम संकेत: | App.js:1846 |  |
-| 189 | No past analyses yet. | अभी तक कोई पिछला विश्लेषण नहीं। | App.js:1869 |  |
-| 190 | As you run analyses, they’ll appear here with scores and key dates. | जैसे-जैसे आप विश्लेषण चलाएँगे, वे स्कोर और अहम तारीखों के साथ यहाँ दिखाई देंगे। | App.js:1869 |  |
-| 191 | Last period date required | आखिरी माहवारी की तारीख आवश्यक है | App.js:1914 |  |
-| 192 | Please tick the consent box to save your health profile. | अपनी स्वास्थ्य प्रोफ़ाइल सहेजने के लिए कृपया सहमति वाले बॉक्स पर निशान लगाएँ। | App.js:1914 |  |
-| 193 | Profile | प्रोफ़ाइल | App.js:1924, App.js:2312 |  |
-| 194 | Health Profile → | स्वास्थ्य प्रोफ़ाइल → | App.js:1926 |  |
-| 195 | ← Back | ← वापस | App.js:1927 |  |
-| 196 | Luna Health member | Luna Health सदस्य | App.js:1936 |  |
-| 197 | Update Health Profile | स्वास्थ्य प्रोफ़ाइल अपडेट करें | App.js:1940 |  |
-| 198 | Sign Out | साइन आउट करें | App.js:1941 |  |
-| 199 | Language | भाषा | App.js:1947, LanguageSwitcher.js:41 |  |
-| 200 | Profile Saved | प्रोफ़ाइल सहेजी गई | App.js:1962 |  |
-| 201 | Your health profile has been updated. | आपकी स्वास्थ्य प्रोफ़ाइल अपडेट हो गई है। | App.js:1963 |  |
-| 202 | Initial Analysis | शुरुआती विश्लेषण | App.js:1967 |  |
-| 203 | Update Again | फिर से अपडेट करें | App.js:1977 |  |
-| 204 | This is your health questionnaire. It helps Luna understand your body and symptoms. You can always edit these answers later under {name}. | यह आपकी स्वास्थ्य प्रश्नावली है। इससे Luna को आपके शरीर और लक्षणों को समझने में मदद मिलती है। आप इन उत्तरों को बाद में {name} में कभी भी बदल सकते हैं। | App.js:1983 |  |
-| 205 | Profile → Health Profile | प्रोफ़ाइल → स्वास्थ्य प्रोफ़ाइल | App.js:1984 |  |
-| 206 | Basic Info | बुनियादी जानकारी | App.js:1987 |  |
-| 207 | Age | आयु | App.js:1988 |  |
-| 208 | Biological Sex | जैविक लिंग | App.js:1988 |  |
-| 209 | Female | महिला | App.js:1988 |  |
-| 210 | Male | पुरुष | App.js:1988 |  |
-| 211 | Other | अन्य | App.js:1988 |  |
-| 212 | Weight (kg) | वज़न (किग्रा) | App.js:1989 |  |
-| 213 | Height (cm) | लंबाई (सेमी) | App.js:1989 |  |
-| 214 | Cycle Pattern | मासिक चक्र का पैटर्न | App.js:1991 |  |
-| 215 | Last Menstrual Period * | आखिरी माहवारी की तारीख * | App.js:1992 |  |
-| 216 | Cycle Length (days) | चक्र की अवधि (दिन) | App.js:1993 |  |
-| 217 | Variability (days) | चक्र में उतार-चढ़ाव (दिन) | App.js:1993 |  |
-| 218 | Bleed Duration | रक्तस्राव की अवधि | App.js:1994 |  |
-| 219 | Bleed Volume | रक्तस्राव की मात्रा | App.js:1994 |  |
-| 220 | Moderate | मध्यम | App.js:1994 |  |
-| 221 | Passes large clots | बड़े थक्के निकलना | App.js:1995 |  |
-| 222 | Intermenstrual bleeding | दो माहवारियों के बीच रक्तस्राव | App.js:1995 |  |
-| 223 | Pain & Symptoms | दर्द और लक्षण | App.js:1997 |  |
-| 224 | Has cramping | ऐंठन होती है | App.js:1998 |  |
-| 225 | Pain Severity | दर्द की तीव्रता | App.js:1998 |  |
-| 226 | Pain Timing | दर्द कब होता है | App.js:1999 |  |
-| 227 | Before | माहवारी से पहले | App.js:1999 |  |
-| 228 | During | माहवारी के दौरान | App.js:1999 |  |
-| 229 | After | माहवारी के बाद | App.js:1999 |  |
-| 230 | Painkiller Effectiveness | दर्द निवारक दवा का असर | App.js:2000 |  |
-| 231 | None | कोई असर नहीं | App.js:2000 |  |
-| 232 | Partial | आंशिक | App.js:2000 |  |
-| 233 | Complete | पूरा | App.js:2000 |  |
-| 234 | Nausea | जी मिचलाना | App.js:2001 |  |
-| 235 | Vomiting | उल्टी | App.js:2001 |  |
-| 236 | PMS Symptoms (0–3) | पीएमएस के लक्षण (0–3) | App.js:2003 |  |
-| 237 | Mood Swings | मूड में बदलाव | App.js:2004 |  |
-| 238 | Anxiety | चिंता | App.js:2004 |  |
-| 239 | Bloating | पेट फूलना | App.js:2004 |  |
-| 240 | Headaches | सिरदर्द | App.js:2004 |  |
-| 241 | Interferes with daily life | रोज़मर्रा के कामों में बाधा आती है | App.js:2005 |  |
-| 242 | Interference Severity | रोज़ के कामों पर कितना असर | App.js:2006 |  |
-| 243 | Additional Notes | अतिरिक्त नोट | App.js:2009 |  |
-| 244 | Any other health information… | स्वास्थ्य से जुड़ी कोई और जानकारी… | App.js:2009 |  |
-| 245 | I consent to data analysis | डेटा विश्लेषण के लिए मेरी सहमति है | App.js:2010 |  |
-| 246 | Save Health Profile | स्वास्थ्य प्रोफ़ाइल सहेजें | App.js:2013 |  |
-| 247 | Retry | दोबारा कोशिश करें | App.js:2192, CalendarScreen.js:106, DaySheet.js:292 +3 more |  |
-| 248 | Sign out | साइन आउट करें | App.js:2193, RequiredConsentScreen.js:40 |  |
-| 249 | Loading your privacy settings… | आपकी गोपनीयता सेटिंग लोड हो रही हैं… | App.js:2199 |  |
-| 250 | Open profile | प्रोफ़ाइल खोलें | App.js:2275 |  |
-| 251 | Profile incomplete | प्रोफ़ाइल अधूरी है | App.js:2276 |  |
-| 252 | Loading your journey… | आपकी यात्रा लोड हो रही है… | App.js:2283 |  |
-| 253 | Journey | यात्रा | App.js:2308 |  |
-| 254 | Calendar | कैलेंडर | App.js:2309, CalendarScreen.js:92, CalendarScreen.js:94 |  |
-| 255 | Insights | इनसाइट्स | App.js:2310 |  |
-| 256 | Some changes may not have synced. Sign out anyway? | हो सकता है कुछ बदलाव अभी सिंक न हुए हों। फिर भी साइन आउट करें? | App.js:2348 | shown when the app couldn't count the changes waiting to sync; please check it reads as a question |
-| 257 | {count} change hasn't synced yet and will be lost if you sign out. / {count} changes haven't synced yet and will be lost if you sign out. | {count} बदलाव अभी सिंक नहीं हुआ है। साइन आउट करने पर यह मिट जाएगा। / {count} बदलाव अभी सिंक नहीं हुए हैं। साइन आउट करने पर ये मिट जाएँगे। | App.js:2350 | "sync" is kept as सिंक (common loanword on Android); unsure whether a Hindi verb reads better |
-| 258 | Sign out? | साइन आउट करें? | App.js:2352 |  |
-| 259 | Stay signed in | साइन इन रहें | App.js:2353 |  |
-| 260 | Sign out anyway | फिर भी साइन आउट करें | App.js:2353 |  |
+| 125 | Conversation history | बातचीत का इतिहास | App.js:1391 |  |
+| 126 | History | इतिहास | App.js:1391, App.js:1399, App.js:1758 |  |
+| 127 | AI companion | एआई साथी | App.js:1392 |  |
+| 128 | Back to chat | चैट पर वापस जाएँ | App.js:1400 |  |
+| 129 | New chat | नई चैट | App.js:1401 |  |
+| 130 | No messages yet. | अभी कोई संदेश नहीं। | App.js:1404 |  |
+| 131 | Start a conversation. | बातचीत शुरू करें। | App.js:1404 |  |
+| 132 | New Chat | नई चैट | App.js:1407 |  |
+| 133 | You | आप | App.js:1416 |  |
+| 134 | Hey there! 👋 I'm Luna. I can help you understand your cycle, your symptoms and how you're feeling. <br>  <br> What's on your mind today? 💜 | नमस्ते! 👋 मैं Luna हूँ। मैं आपके चक्र, आपके लक्षणों और आप कैसा महसूस कर रहे हैं, यह समझने में मदद कर सकती हूँ। <br>  <br> आज आपके मन में क्या है? 💜 | App.js:1418 |  |
+| 135 | ⚠ Error: {message} | ⚠ त्रुटि: {message} | App.js:1419 |  |
+| 136 | Chat mode | चैट का तरीका | App.js:1461 |  |
+| 137 | Just talk | बस बात करें | App.js:1462 |  |
+| 138 | Health question | सेहत का सवाल | App.js:1463 |  |
+| 139 | Tell Luna what's on your mind… | Luna को बताएँ, मन में क्या है… | App.js:1468 |  |
+| 140 | Ask Luna about your cycle… | Luna से अपने चक्र के बारे में पूछें… | App.js:1468 |  |
+| 141 | Send | भेजें | App.js:1473 |  |
+| 142 | Luna is an AI, not a person or a therapist. | Luna एक एआई है, कोई इंसान या थेरेपिस्ट नहीं। | App.js:1478 |  |
+| 143 | Luna is an AI companion, not a doctor. For medical concerns, please see a clinician. | Luna एक एआई साथी है, डॉक्टर नहीं। चिकित्सा संबंधी चिंताओं के लिए कृपया किसी चिकित्सक से मिलें। | App.js:1479 |  |
+| 144 | high | उच्च | App.js:1492 |  |
+| 145 | medium | मध्यम | App.js:1493, symptoms.js:29 |  |
+| 146 | low | निम्न | App.js:1494 |  |
+| 147 | none | कोई नहीं | App.js:1495 |  |
+| 148 | excellent | उत्कृष्ट | App.js:1496 |  |
+| 149 | good | अच्छी | App.js:1497 |  |
+| 150 | fair | ठीक-ठाक | App.js:1498 |  |
+| 151 | limited | सीमित | App.js:1499 |  |
+| 152 | insufficient | अपर्याप्त | App.js:1500 |  |
+| 153 | Key Insights | मुख्य इनसाइट्स | App.js:1524 |  |
+| 154 | Why This Result | यह नतीजा क्यों | App.js:1537 |  |
+| 155 | Recommendations | सुझाव | App.js:1550 |  |
+| 156 | Prediction Notice | अनुमान संबंधी सूचना | App.js:1564 |  |
+| 157 | Medical Analysis (MedGemma) | चिकित्सीय विश्लेषण (MedGemma) | App.js:1576 |  |
+| 158 | Clinical Findings: | चिकित्सीय निष्कर्ष: | App.js:1580 |  |
+| 159 | Risk Factors: | जोखिम कारक: | App.js:1592 |  |
+| 160 | Medical Recommendations: | चिकित्सीय सुझाव: | App.js:1604 |  |
+| 161 | Urgency Level: {level} | ध्यान देने की ज़रूरत: {level} | App.js:1626 |  |
+| 162 | Consider consulting with a healthcare provider soon. | जल्द ही किसी डॉक्टर या स्वास्थ्य विशेषज्ञ से सलाह लेने पर विचार करें। | App.js:1628 |  |
+| 163 | Monitor symptoms and consult if they worsen. | लक्षणों पर नज़र रखें और बढ़ने पर डॉक्टर से सलाह लें। | App.js:1628 |  |
+| 164 | What to Expect | आगे क्या हो सकता है | App.js:1638 |  |
+| 165 | Next Steps | अगले कदम | App.js:1648 |  |
+| 166 | When to See a Doctor | डॉक्टर को कब दिखाएँ | App.js:1668 |  |
+| 167 | Analysing… | विश्लेषण हो रहा है… | App.js:1727 |  |
+| 168 | Run Analysis | विश्लेषण चलाएँ | App.js:1727, App.js:1806 |  |
+| 169 | Loading analyses… | विश्लेषण लोड हो रहे हैं… | App.js:1732 |  |
+| 170 | Running MedGemma… | MedGemma चल रहा है… | App.js:1734 |  |
+| 171 | 5–15 seconds | 5–15 सेकंड | App.js:1734 |  |
+| 172 | Overview | सारांश | App.js:1746 |  |
+| 173 | Needs 3+ cycles for a score | स्कोर के लिए 3+ चक्र ज़रूरी हैं | App.js:1767 |  |
+| 174 | Avg Cycle | औसत चक्र | App.js:1770, TodayCard.js:67 |  |
+| 175 | {days}d | {days} दिन | App.js:1770, TodayCard.js:39, TodayCard.js:66 |  |
+| 176 | Regularity | नियमितता | App.js:1771 |  |
+| 177 | Next Period | अगली माहवारी | App.js:1775 |  |
+| 178 | Range | संभावित तारीखें | App.js:1778 |  |
+| 179 | Confidence | विश्वसनीयता | App.js:1785 |  |
+| 180 | {level} ({percentage}%) | {level} ({percentage}%) | App.js:1787 |  |
+| 181 | Data Quality | डेटा की गुणवत्ता | App.js:1793 |  |
+| 182 | No insights yet. | अभी कोई इनसाइट नहीं। | App.js:1804 |  |
+| 183 | Log at least two periods (about a month apart), then tap {action}. | कम से कम दो माहवारी दर्ज करें (लगभग एक महीने के अंतर पर), फिर {action} पर टैप करें। | App.js:1805 |  |
+| 184 | Cycle health analysis | चक्र स्वास्थ्य विश्लेषण | App.js:1830 |  |
+| 185 | Analysis | विश्लेषण | App.js:1830 |  |
+| 186 | Score {score}/100 | स्कोर {score}/100 | App.js:1836 |  |
+| 187 | Next period: {date} | अगली माहवारी: {date} | App.js:1839 |  |
+| 188 | Risk flags: | जोखिम संकेत: | App.js:1842 |  |
+| 189 | No past analyses yet. | अभी तक कोई पिछला विश्लेषण नहीं। | App.js:1865 |  |
+| 190 | As you run analyses, they’ll appear here with scores and key dates. | जैसे-जैसे आप विश्लेषण चलाएँगे, वे स्कोर और अहम तारीखों के साथ यहाँ दिखाई देंगे। | App.js:1865 |  |
+| 191 | Last period date required | आखिरी माहवारी की तारीख आवश्यक है | App.js:1910 |  |
+| 192 | Please tick the consent box to save your health profile. | अपनी स्वास्थ्य प्रोफ़ाइल सहेजने के लिए कृपया सहमति वाले बॉक्स पर निशान लगाएँ। | App.js:1910 |  |
+| 193 | Profile | प्रोफ़ाइल | App.js:1920, App.js:2308 |  |
+| 194 | Health Profile → | स्वास्थ्य प्रोफ़ाइल → | App.js:1922 |  |
+| 195 | ← Back | ← वापस | App.js:1923 |  |
+| 196 | Luna Health member | Luna Health सदस्य | App.js:1932 |  |
+| 197 | Update Health Profile | स्वास्थ्य प्रोफ़ाइल अपडेट करें | App.js:1936 |  |
+| 198 | Sign Out | साइन आउट करें | App.js:1937 |  |
+| 199 | Language | भाषा | App.js:1943, LanguageSwitcher.js:41 |  |
+| 200 | Profile Saved | प्रोफ़ाइल सहेजी गई | App.js:1958 |  |
+| 201 | Your health profile has been updated. | आपकी स्वास्थ्य प्रोफ़ाइल अपडेट हो गई है। | App.js:1959 |  |
+| 202 | Initial Analysis | शुरुआती विश्लेषण | App.js:1963 |  |
+| 203 | Update Again | फिर से अपडेट करें | App.js:1973 |  |
+| 204 | This is your health questionnaire. It helps Luna understand your body and symptoms. You can always edit these answers later under {name}. | यह आपकी स्वास्थ्य प्रश्नावली है। इससे Luna को आपके शरीर और लक्षणों को समझने में मदद मिलती है। आप इन उत्तरों को बाद में {name} में कभी भी बदल सकते हैं। | App.js:1979 |  |
+| 205 | Profile → Health Profile | प्रोफ़ाइल → स्वास्थ्य प्रोफ़ाइल | App.js:1980 |  |
+| 206 | Basic Info | बुनियादी जानकारी | App.js:1983 |  |
+| 207 | Age | आयु | App.js:1984 |  |
+| 208 | Biological Sex | जैविक लिंग | App.js:1984 |  |
+| 209 | Female | महिला | App.js:1984 |  |
+| 210 | Male | पुरुष | App.js:1984 |  |
+| 211 | Other | अन्य | App.js:1984 |  |
+| 212 | Weight (kg) | वज़न (किग्रा) | App.js:1985 |  |
+| 213 | Height (cm) | लंबाई (सेमी) | App.js:1985 |  |
+| 214 | Cycle Pattern | मासिक चक्र का पैटर्न | App.js:1987 |  |
+| 215 | Last Menstrual Period * | आखिरी माहवारी की तारीख * | App.js:1988 |  |
+| 216 | Cycle Length (days) | चक्र की अवधि (दिन) | App.js:1989 |  |
+| 217 | Variability (days) | चक्र में उतार-चढ़ाव (दिन) | App.js:1989 |  |
+| 218 | Bleed Duration | रक्तस्राव की अवधि | App.js:1990 |  |
+| 219 | Bleed Volume | रक्तस्राव की मात्रा | App.js:1990 |  |
+| 220 | Moderate | मध्यम | App.js:1990 |  |
+| 221 | Passes large clots | बड़े थक्के निकलना | App.js:1991 |  |
+| 222 | Intermenstrual bleeding | दो माहवारियों के बीच रक्तस्राव | App.js:1991 |  |
+| 223 | Pain & Symptoms | दर्द और लक्षण | App.js:1993 |  |
+| 224 | Has cramping | ऐंठन होती है | App.js:1994 |  |
+| 225 | Pain Severity | दर्द की तीव्रता | App.js:1994 |  |
+| 226 | Pain Timing | दर्द कब होता है | App.js:1995 |  |
+| 227 | Before | माहवारी से पहले | App.js:1995 |  |
+| 228 | During | माहवारी के दौरान | App.js:1995 |  |
+| 229 | After | माहवारी के बाद | App.js:1995 |  |
+| 230 | Painkiller Effectiveness | दर्द निवारक दवा का असर | App.js:1996 |  |
+| 231 | None | कोई असर नहीं | App.js:1996 |  |
+| 232 | Partial | आंशिक | App.js:1996 |  |
+| 233 | Complete | पूरा | App.js:1996 |  |
+| 234 | Nausea | जी मिचलाना | App.js:1997 |  |
+| 235 | Vomiting | उल्टी | App.js:1997 |  |
+| 236 | PMS Symptoms (0–3) | पीएमएस के लक्षण (0–3) | App.js:1999 |  |
+| 237 | Mood Swings | मूड में बदलाव | App.js:2000 |  |
+| 238 | Anxiety | चिंता | App.js:2000 |  |
+| 239 | Bloating | पेट फूलना | App.js:2000 |  |
+| 240 | Headaches | सिरदर्द | App.js:2000 |  |
+| 241 | Interferes with daily life | रोज़मर्रा के कामों में बाधा आती है | App.js:2001 |  |
+| 242 | Interference Severity | रोज़ के कामों पर कितना असर | App.js:2002 |  |
+| 243 | Additional Notes | अतिरिक्त नोट | App.js:2005 |  |
+| 244 | Any other health information… | स्वास्थ्य से जुड़ी कोई और जानकारी… | App.js:2005 |  |
+| 245 | I consent to data analysis | डेटा विश्लेषण के लिए मेरी सहमति है | App.js:2006 |  |
+| 246 | Save Health Profile | स्वास्थ्य प्रोफ़ाइल सहेजें | App.js:2009 |  |
+| 247 | Retry | दोबारा कोशिश करें | App.js:2188, CalendarScreen.js:106, DaySheet.js:292 +3 more |  |
+| 248 | Sign out | साइन आउट करें | App.js:2189, RequiredConsentScreen.js:40 |  |
+| 249 | Loading your privacy settings… | आपकी गोपनीयता सेटिंग लोड हो रही हैं… | App.js:2195 |  |
+| 250 | Open profile | प्रोफ़ाइल खोलें | App.js:2271 |  |
+| 251 | Profile incomplete | प्रोफ़ाइल अधूरी है | App.js:2272 |  |
+| 252 | Loading your journey… | आपकी यात्रा लोड हो रही है… | App.js:2279 |  |
+| 253 | Journey | यात्रा | App.js:2304 |  |
+| 254 | Calendar | कैलेंडर | App.js:2305, CalendarScreen.js:92, CalendarScreen.js:94 |  |
+| 255 | Insights | इनसाइट्स | App.js:2306 |  |
+| 256 | Some changes may not have synced. Sign out anyway? | हो सकता है कुछ बदलाव अभी सिंक न हुए हों। फिर भी साइन आउट करें? | App.js:2344 | shown when the app couldn't count the changes waiting to sync; please check it reads as a question |
+| 257 | {count} change hasn't synced yet and will be lost if you sign out. / {count} changes haven't synced yet and will be lost if you sign out. | {count} बदलाव अभी सिंक नहीं हुआ है। साइन आउट करने पर यह मिट जाएगा। / {count} बदलाव अभी सिंक नहीं हुए हैं। साइन आउट करने पर ये मिट जाएँगे। | App.js:2346 | "sync" is kept as सिंक (common loanword on Android); unsure whether a Hindi verb reads better |
+| 258 | Sign out? | साइन आउट करें? | App.js:2348 |  |
+| 259 | Stay signed in | साइन इन रहें | App.js:2349 |  |
+| 260 | Sign out anyway | फिर भी साइन आउट करें | App.js:2349 |  |
 | 261 | App appearance on this phone | इस फ़ोन पर ऐप का रूप | AppearancePanel.js:57 |  |
 | 262 | App appearance | ऐप का रूप | AppearancePanel.js:58 |  |
 | 263 | Confirm app appearance | ऐप का रूप बदलने की पुष्टि | AppearancePanel.js:79 |  |
@@ -304,9 +304,9 @@ Edit the Hindi text in `src/i18n/catalogs/hi.json` (the English sentence is the 
 | 284 | Terms | शर्तें | ConsentCheckboxes.js:22, PrivacyPanel.js:134, Paywall.js:160 |  |
 | 285 | Privacy Policy | गोपनीयता नीति | ConsentCheckboxes.js:23, PrivacyPanel.js:132, Paywall.js:161 |  |
 | 286 | I am 18 years of age or older. | मेरी आयु 18 वर्ष या उससे अधिक है। | ConsentCheckboxes.js:29 |  |
-| 287 | You don't have to carry this alone | आपको यह सब अकेले नहीं सहना है | CrisisCard.js:12, CrisisCard.js:13 |  |
-| 288 | Tele-MANAS is a free government helpline, open 24 hours, in Hindi and English. | टेली-मानस एक मुफ़्त सरकारी हेल्पलाइन है, जो 24 घंटे हिंदी और अंग्रेज़ी में उपलब्ध है। | CrisisCard.js:15 |  |
-| 289 | Call {number} | {number} पर कॉल करें | CrisisCard.js:17 |  |
+| 287 | You don't have to carry this alone | आपको यह सब अकेले नहीं सहना है | CrisisCard.js:15, CrisisCard.js:16 |  |
+| 288 | Tele-MANAS is a free government helpline, open 24 hours, in Hindi and English. | टेली-मानस एक मुफ़्त सरकारी हेल्पलाइन है, जो 24 घंटे हिंदी और अंग्रेज़ी में उपलब्ध है। | CrisisCard.js:18 |  |
+| 289 | Call {number} | {number} पर कॉल करें | CrisisCard.js:20 |  |
 | 290 | Saved. | सहेज लिया गया। | DaySheet.js:19 |  |
 | 291 | That date can't be saved yet. Pick today or an earlier day. | इस तारीख का रिकॉर्ड अभी सहेजा नहीं जा सकता। आज या उससे पहले का दिन चुनें। | DaySheet.js:20 |  |
 | 292 | Couldn't clear this day. Your entries are still here — try again. | इस दिन का रिकॉर्ड मिटाया नहीं जा सका। आपकी प्रविष्टियाँ यहीं हैं — दोबारा कोशिश करें। | DaySheet.js:21 |  |
@@ -638,8 +638,8 @@ Edit the Hindi text in `src/i18n/catalogs/hi.json` (the English sentence is the 
 | 27 | Optional: add your health profile from the banner or Profile → Health Profile so insights can feel more personal. It’s context, not a diagnosis. | वैकल्पिक: बैनर से या प्रोफ़ाइल → स्वास्थ्य प्रोफ़ाइल में जाकर अपनी स्वास्थ्य प्रोफ़ाइल जोड़ें, ताकि इनसाइट्स आपके लिए और व्यक्तिगत हों। यह संदर्भ है, निदान नहीं। | App.js:564 | "Profile → Health Profile" must match the Hindi names of the Profile screen and its Health Profile section (translated in a later task) |
 | 39 | Use Chat for questions about cramps, cycle changes or patterns you’re worried about. Luna will reference your data when available, but never diagnose. | ऐंठन, चक्र में बदलाव या ऐसे पैटर्न के बारे में जिनको लेकर आप चिंतित हैं, सवाल पूछने के लिए चैट का उपयोग करें। डेटा उपलब्ध होने पर Luna उसका संदर्भ लेगी, लेकिन कभी निदान नहीं करेगी। | App.js:585 | "never diagnose" is translated literally on purpose (health disclaimer); keep it unsoftened |
 | 106 | Notes | नोट | App.js:1205, launcherAppearance.js:21 | shares the catalog entry "Notes" = नोट used elsewhere; unsure "नोट्स" would read better as an app name |
-| 256 | Some changes may not have synced. Sign out anyway? | हो सकता है कुछ बदलाव अभी सिंक न हुए हों। फिर भी साइन आउट करें? | App.js:2348 | shown when the app couldn't count the changes waiting to sync; please check it reads as a question |
-| 257 | {count} change hasn't synced yet and will be lost if you sign out. / {count} changes haven't synced yet and will be lost if you sign out. | {count} बदलाव अभी सिंक नहीं हुआ है। साइन आउट करने पर यह मिट जाएगा। / {count} बदलाव अभी सिंक नहीं हुए हैं। साइन आउट करने पर ये मिट जाएँगे। | App.js:2350 | "sync" is kept as सिंक (common loanword on Android); unsure whether a Hindi verb reads better |
+| 256 | Some changes may not have synced. Sign out anyway? | हो सकता है कुछ बदलाव अभी सिंक न हुए हों। फिर भी साइन आउट करें? | App.js:2344 | shown when the app couldn't count the changes waiting to sync; please check it reads as a question |
+| 257 | {count} change hasn't synced yet and will be lost if you sign out. / {count} changes haven't synced yet and will be lost if you sign out. | {count} बदलाव अभी सिंक नहीं हुआ है। साइन आउट करने पर यह मिट जाएगा। / {count} बदलाव अभी सिंक नहीं हुए हैं। साइन आउट करने पर ये मिट जाएँगे। | App.js:2346 | "sync" is kept as सिंक (common loanword on Android); unsure whether a Hindi verb reads better |
 | 270 | today | आज | CalendarScreen.js:79 | these state words are read aloud after the date by screen readers, e.g. "5 अक्टूबर 2026, आज, माहवारी का दिन"; unsure about the phrasing |
 | 490 | Luna Health | Luna Health | launcherAppearance.js:19 | the product name stays in Latin script, so the translation equals the English text |
 | 501 | {count} change couldn't be saved. / {count} changes couldn't be saved. | {count} बदलाव सहेजा नहीं जा सका। / {count} बदलाव सहेजे नहीं जा सके। | StatusNotice.js:16 | "Syncing is paused. We'll keep trying." is new wording for the native reviewer |
