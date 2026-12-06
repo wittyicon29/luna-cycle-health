@@ -31,7 +31,7 @@ Luna helps users:
 - Backend: FastAPI, SQLAlchemy, Pydantic
 - Database: PostgreSQL
 - Cache/queue: Redis
-- AI/analysis: Hugging Face / Groq / model-based health analysis
+- AI/analysis: one OpenAI-compatible chat provider (Groq by default) plus on-server cycle statistics
 - Auth: JWT-based auth with email verification support
 
 ## Project Structure
@@ -129,7 +129,7 @@ Required variables typically include:
 - `APP_ENV`
 - `ALLOWED_ORIGINS`
 - `SMTP_*` values for email verification
-- AI API keys such as `HUGGINGFACE_API_KEY` and `GROQ_API_KEY`
+- The AI provider key: `CHAT_API_KEY` (or the older `GROQ_API_KEY`), with `CHAT_API_BASE_URL` and `CHAT_MODEL` to change provider
 
 ## Security Note
 

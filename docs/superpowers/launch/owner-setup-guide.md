@@ -413,19 +413,13 @@ the fallback), but the Luna AI plan sells exactly these features, so do not enab
 - Check in the services agreement / DPA: no training on your inputs, retention, sub-processors,
   transfers from India. The data page did not state the training position.
 
-**Hugging Face** (first step of Insights; `HUGGINGFACE_API_KEY`, `MEDGEMMA_MODEL`):
+**Hugging Face** (no longer used: the MedGemma step of Insights was removed; `HUGGINGFACE_API_KEY` and
+`MEDGEMMA_MODEL` are still accepted in `.env` but ignored, so no account or token is needed):
 
-- Create an account and a fine-grained token with permission to call inference
-  (<https://huggingface.co/docs/inference-providers/index>, checked 2026-11-10).
-- The model `google/medgemma-1.5-4b-it` may require accepting its licence/terms on its model page
-  (**verify on the model page**).
-- Concern for engineering: the code calls the old `api-inference.huggingface.co` host, which
-  community reports say now returns 410 in favour of `router.huggingface.co` (store-prep 7.3 item 7).
-  If it fails, the MedGemma step is skipped silently (`llm_service.py`: empty medical analysis) and
-  Groq still writes a report from statistics alone, so the user is not told. Official Hugging Face docs (<https://huggingface.co/docs/inference-providers/providers/hf-inference>, checked 2026-11-10) say HF Inference now focuses on CPU models and list no text-generation task, so MedGemma is likely not served there at all. Options: a third-party provider that serves it (named in the policy), a dedicated Inference Endpoint, or dropping the step.
-  Through the router, requests can be served by third-party inference providers, each with its own
-  data terms: find out which provider would serve the model and read its terms before the privacy
-  policy names the recipient.
+- Nothing to do. The AI consent text and the privacy policy inside the app still name Hugging
+  Face; that is an open owner decision (store-prep 7.3 item 6 and 7.4 item 7).
+- To use a different chat provider later, set `CHAT_API_BASE_URL`, `CHAT_API_KEY` and
+  `CHAT_MODEL` (runbook section 13) and name that provider in the policy first.
 
 ### 5.5 Error reporting (optional)
 
@@ -459,7 +453,7 @@ when the accounts exist (this guide does not edit the runbook):
 | Hosting provider login | Server, snapshots | Server access | 2-step verification |
 | Off-site backup storage credentials | `BACKUP_UPLOAD_CMD` | Off-site copies stop | Server gets write-only credentials; you keep full access separately |
 | E-mail provider login (and SMTP credentials) | `SMTP_*` | Verification/reset mail stops | Already partly in runbook (`SMTP_PASSWORD`) |
-| Groq and Hugging Face logins | `GROQ_API_KEY`, `HUGGINGFACE_API_KEY` | AI features stop | Keys already in runbook |
+| Groq login (the chat provider) | `CHAT_API_KEY` (or `GROQ_API_KEY`) | AI features stop | Keys already in runbook |
 | `GOOGLE_CLIENT_SECRET` (only if the web Google flow is enabled) | `deploy/.env` | Web Google sign-in stops | Rotate in Google Cloud |
 | Upload keystore SHA-1/SHA-256 and alias | OAuth Android client | Nothing (reference data) | Store next to the keystore entry |
 | Reviewer test account password | Play App content > App access | Review blocked | Rotate after review if shared widely |
@@ -522,7 +516,7 @@ Decisions and values engineering cannot produce:
       backup and does not prune off-site copies, so set an expiry on the off-site bucket), log days,
       unverified-account purge (if wanted).
 - [ ] **AI decisions**: Groq ZDR on (yes/no), Data safety Option A or B (store-prep 1.3), and the
-      Hugging Face path (keep, migrate, or drop the first Insights step).
+      wording of the in-app consent text and privacy policy, which still name Hugging Face.
 - [ ] **Sentry**: off at launch, or provider and region.
 - [ ] **Reviewer access** to paid features: promo code, allowlist (code change), or none
       (store-prep 2.2).

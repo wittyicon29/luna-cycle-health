@@ -44,7 +44,7 @@ means `deploy/.env` unless noted.
 | `POSTGRES_PASSWORD` | server; compose builds `DATABASE_URL` from it | Nothing if the volume is intact (the db container authenticates locally); the API cannot connect until it matches the database | `ALTER USER luna PASSWORD ...` inside the db container, then change `.env`, `up -d` |
 | `REDIS_PASSWORD` | server; Redis `requirepass` and `REDIS_URL` | Nothing (rate-limit counters only) | Change `.env`, `up -d` |
 | `SMTP_PASSWORD` | server; verification and reset e-mails | E-mails stop until replaced | At the provider, then `.env`, `up -d` |
-| `GROQ_API_KEY`, `HUGGINGFACE_API_KEY` | server; chat and analysis | AI features fall back / fail until replaced | At the provider, then `.env`, `up -d` |
+| `CHAT_API_KEY` (or the older name `GROQ_API_KEY`) | server; chat and analysis | Chat answers 502 and Insights shows its statistics-only report until replaced | At the provider, then `.env`, `up -d` |
 | `SENTRY_DSN` (optional) | server | Error reports stop | At the provider |
 | Play service-account JSON | server, `deploy/secrets/` (mounted read-only) | Subscription verification fails (outage grace applies) | New key in Google Cloud, replace the file, revoke the old key |
 | Android signing keystore + passwords (`LUNA_KEYSTORE`, `LUNA_KEYSTORE_PASSWORD`, `LUNA_KEY_ALIAS`, `LUNA_KEY_PASSWORD`) | build machine only (`scripts/android/release.sh`) | With Play App Signing: request an upload-key reset; without it, no more updates to the app | Upload key reset in Play Console |
@@ -269,8 +269,10 @@ writes, take a backup of the current state anyway (`scripts/backup_db.sh --env-f
 it may help forensics), then [section 5](#5-restore-procedure-production).
 
 **Provider outage.**
-- AI (Groq / Hugging Face): calls time out (`AI_TOTAL_TIMEOUT`, `ANALYSIS_TOTAL_BUDGET`);
-  analysis returns its fallback, chat answers 502. Nothing to do but wait.
+- AI (the chat provider, Groq unless `CHAT_API_BASE_URL` says otherwise): calls time out
+  (`AI_TOTAL_TIMEOUT`, `ANALYSIS_TOTAL_BUDGET`); Insights returns its statistics-only report,
+  chat answers 502, except that a message with a crisis or urgent-care sign still gets Luna's
+  fixed safety reply. Nothing to do but wait, or switch provider ([section 13](#13-ai-provider-and-reported-answers)).
 - SMTP: sign-up verification and password reset e-mails fail. Switch `SMTP_*` to another
   provider in `deploy/.env` and `up -d` if it lasts.
 - Google Play: verified entitlements are kept for `BILLING_OUTAGE_GRACE_HOURS` (24).
@@ -359,6 +361,7 @@ to commit SHAs, superseded PR runs cancelled):
 | `scripts/restore_db.sh` | verified restore, direct or `--compose` ([sections 4.3](#43-monthly-restore-drill), [5](#5-restore-procedure-production)) |
 | `backend/scripts/rotate_encryption_keys.py` | re-encrypt under the newest key ([section 3](#3-encryption-key-rotation)) |
 | `backend/scripts/migrate.py` | schema bootstrap/upgrade; the compose `migrate` job (`--stamp-existing` for old `create_all` databases, see `deploy/README.md`) |
+| `backend/scripts/list_ai_reports.py` | read-only list of reported AI answers for review (`--limit`, `--since`, `--reason`) |
 | `deploy/smoke.sh` | post-deploy checks through the proxy |
 | `scripts/ci/audit_gate.py` | dependency audit allowlist gate (CI) |
 | `scripts/android/setup-tooling.sh` | installs the Android build tooling in `.android-tooling/` |
@@ -439,6 +442,81 @@ Linux machine with Python 3.11 and `requirements-dev.lock` installed, running th
    runs in `backend.yml`).
 6. Commit the requirements file(s) and both locks together. The Docker image workflow
    (`docker.yml`) builds the image from the new lock on the pull request.
+
+## 13. AI provider and reported answers
+
+**Provider.** Chat and the Insights report are written by one OpenAI-compatible endpoint. Three
+settings in `deploy/.env` choose it:
+
+| Setting | Meaning | Empty or unset |
+| --- | --- | --- |
+| `CHAT_API_BASE_URL` | base URL; the API posts to `<base>/chat/completions`; must be `https` outside development and testing | Groq (also when the line is present but blank) (`https://api.groq.com/openai/v1`) |
+| `CHAT_API_KEY` | API key for that endpoint | the older `GROQ_API_KEY` is used, but only while the endpoint is Groq; for any other provider set `CHAT_API_KEY` |
+| `CHAT_MODEL` | model id at that endpoint | the older `QWEN_MODEL` is used |
+
+An existing `.env` that only has `GROQ_API_KEY` and `QWEN_MODEL` keeps working unchanged.
+`HUGGINGFACE_API_KEY` and `MEDGEMMA_MODEL` are no longer used and can stay empty.
+
+To switch provider: (1) name the new provider in the privacy policy and the AI consent text and
+bump `PRIVACY_POLICY_VERSION` first, because the provider receives users' messages and cycle
+summaries; (2) set the three settings together; (3)
+`docker compose -f deploy/compose.prod.yml --env-file deploy/.env up -d --force-recreate api`;
+(4) send one chat message and run one analysis from a test account; (5) if `model_used` of the
+new analysis is `statistics-only`, the provider call failed: read
+`docker compose -f deploy/compose.prod.yml --env-file deploy/.env logs api`.
+
+**Safety layer.** `backend/app/services/ai_safety.py` checks every chat message for crisis
+language and urgent physical signs, and every model answer for fertility, diagnosis and dosing
+content (a chat answer that fails is regenerated once, then replaced by a fixed text; an Insights
+report that fails falls back to the statistics-only report). The helpline shown to users is one
+constant, `TELE_MANAS_HELPLINE` in `backend/app/core/config.py`, and the general emergency number
+is one constant, `EMERGENCY_NUMBER` in `backend/app/services/ai_safety.py`: re-verify both
+numbers and their descriptions against an official source before launch and whenever one is
+reported wrong. Changing the helpline there changes the prompt, the fixed reply and the app's
+call button.
+
+The pattern lists (crisis in English, Hindi and Hinglish; urgent signs; the output check) are a
+floor, not a classifier: they catch the plain phrasings and nothing more. The chat prompts also
+carry distress guidance as a second net.
+
+Behaviour to know:
+
+- The safety check runs after the AI-consent gate, the plan gate (when billing is on) and the
+  per-minute IP rate limit, so a distressed message rejected by those gates (403 or 429) carries
+  no support card. The app keeps chat behind the consent modal and paywall. An owner decision is
+  open: a client-side check that needs no gate, or support details in those error bodies.
+- Crisis or urgent-care messages always get the fixed reply, with no model call when the user is
+  over the daily limit. A session with a crisis hit today also bypasses the daily chat limit for
+  its follow-up messages, until the day's total reaches 3 times `CHAT_DAILY_LIMIT`
+  (`CRISIS_FOLLOWUP_CEILING_FACTOR` in `backend/app/api/chat.py`).
+- The server stores no mode per message. If a client reuses a session id after the user switches
+  mode, "Just talk" could receive earlier "Health question" answers as history. The app starts a
+  new session whenever the user switches mode, and when a "Just talk" message follows opening an
+  older conversation (the mode of an old conversation is unknown, so it counts as "Health
+  question"); any other client must do the same.
+
+**Reported answers.** Users can report a chat reply or an Insights report from the app. Each
+report is logged as one `AI output reported` warning line (ids and reason only) and stored
+encrypted in the `ai_reports` table with a copy of the reported text. Read them weekly, and at
+once after any `harmful` report:
+
+`docker compose -f deploy/compose.prod.yml --env-file deploy/.env run --rm migrate python scripts/list_ai_reports.py --since 2026-12-01`
+
+(`--reason harmful` and `--limit 20` narrow the list.) The output contains health text: read it
+on the server and do not paste it elsewhere. A report is deleted with its account.
+
+**Known limitations.**
+
+- The Postgres-only and backup/restore tests (45 skipped locally) run in CI only; read the CI
+  result.
+- The consent text and the privacy policy still name Hugging Face, which over-states sharing
+  (`launch/store-prep.md`, 7.3 #6 and #7).
+- The Insights drawer still shows the MedGemma labels.
+- After a mode switch the crisis follow-up exemption from the daily limit does not carry to the
+  new session: the exemption is per session.
+- A chat reply that is blocked by the output check and regenerated can take up to about twice
+  `AI_TOTAL_TIMEOUT`.
+- A 429 from the rate limiter has no friendly message in the report dialog.
 
 ## Untested here
 

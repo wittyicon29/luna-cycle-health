@@ -199,6 +199,9 @@ export const API = {
     send: (d, t) => post('/chat/ask', { ...d, language: aiLanguage() }, t),
     history: t => req('/chat/history', {}, t),
   },
+  aiReports: {
+    create: (d, t) => post('/ai-reports', d, t),
+  },
   consents: {
     get: t => req('/consents', {}, t),
     set: (purpose, granted, t) => post('/consents', { purpose, granted }, t),

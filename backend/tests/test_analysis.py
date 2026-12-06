@@ -69,8 +69,7 @@ def test_ai_outage_still_never_shows_none(client, ai_user, db, monkeypatch):
     async def down(*args, **kwargs):
         raise RuntimeError("provider down")
 
-    monkeypatch.setattr(llm_service, "call_medgemma", down)
-    monkeypatch.setattr(llm_service, "call_qwen", down)
+    monkeypatch.setattr(llm_service, "chat_completion", down)
 
     response = analyze(client, headers)
 

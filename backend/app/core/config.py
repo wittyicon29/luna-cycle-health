@@ -12,6 +12,13 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 DEFAULT_SECRET_KEY = "your-secret-key-change-in-production"
 APP_VERSION = "1.0.0"
 
+# Tele-MANAS, India's government mental-health helpline. The number and the description shown
+# with it ("free, open 24 hours, in Hindi and English") must be RE-VERIFIED against an official
+# source before launch (spec section 7, open item 2). This is the only place the number is
+# written: the crisis prompt, the fixed crisis reply and the `support` object the chat API sends
+# to the app (which builds its "Call" button from it) all read it from here.
+TELE_MANAS_HELPLINE = "14416"
+
 IPNetwork = Union[ipaddress.IPv4Network, ipaddress.IPv6Network]
 
 
@@ -90,8 +97,16 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
     REFRESH_TOKEN_EXPIRE_DAYS: int = 30
     REDIS_URL: str = "redis://localhost:6379/0"
+    # Not read by any code since the Hugging Face MedGemma call was removed. Kept so an existing
+    # .env file that still sets them loads without an "extra inputs" error.
     HUGGINGFACE_API_KEY: str = ""
-    MEDGEMMA_MODEL: str = "google/medgemma-1.5-4b-it"
+    MEDGEMMA_MODEL: str = ""
+    # Chat and report-writing model: any OpenAI-compatible chat-completions API. The default is
+    # Groq, as before. CHAT_API_KEY / CHAT_MODEL left empty fall back to GROQ_API_KEY / QWEN_MODEL,
+    # the names used before the client became provider-neutral.
+    CHAT_API_BASE_URL: str = "https://api.groq.com/openai/v1"
+    CHAT_API_KEY: str = ""
+    CHAT_MODEL: str = ""
     GROQ_API_KEY: str = ""
     QWEN_MODEL: str = "qwen/qwen3-32b"
     APP_ENV: str = "development"
@@ -115,6 +130,11 @@ class Settings(BaseSettings):
     AUTH_RATE_LIMIT: str = "10/minute"
     CHAT_RATE_LIMIT: str = "10/minute"
     CHAT_DAILY_LIMIT: int = 20
+    # Conversation history sent to the model with each chat message: at most this many earlier
+    # turns of the same conversation (0 = none), and at most this many characters in total.
+    CHAT_HISTORY_TURNS: int = 8
+    CHAT_HISTORY_MAX_CHARS: int = 6000
+    AI_REPORT_RATE_LIMIT: str = "10/minute"
     PRIVACY_POLICY_VERSION: str = "1.0"
     SUPPORT_EMAIL: str = ""
 
@@ -149,7 +169,7 @@ class Settings(BaseSettings):
     AI_CONNECT_TIMEOUT: float = 5.0
     AI_READ_TIMEOUT: float = 45.0
     # Hard cap in seconds on one AI call including its retry (the read timeout is per chunk, so
-    # this is what bounds a slowly trickling answer), and on a whole two-model analysis.
+    # this is what bounds a slowly trickling answer), and on a whole cycle analysis.
     AI_TOTAL_TIMEOUT: float = 50.0
     ANALYSIS_TOTAL_BUDGET: float = 80.0
 
@@ -253,6 +273,48 @@ class Settings(BaseSettings):
         if not value > 0:  # also rejects NaN
             raise ValueError("AI timeouts must be positive")
         return value
+
+    @field_validator("CHAT_API_BASE_URL")
+    @classmethod
+    def _check_chat_api_base_url(cls, value):
+        value = value.strip().rstrip("/")
+        if not value:
+            return "https://api.groq.com/openai/v1"  # CHAT_API_BASE_URL= in .env means "the default"
+        if not re.fullmatch(r"https?://[^\s/]+(/\S*)?", value):
+            raise ValueError("CHAT_API_BASE_URL must be an http(s) URL")
+        if "@" in value.split("://", 1)[1].split("/", 1)[0]:
+            raise ValueError("CHAT_API_BASE_URL must not contain credentials")
+        return value
+
+    @model_validator(mode="after")
+    def _check_chat_provider(self):
+        # User messages and health data travel to this URL: plain http only on a developer machine.
+        if self.APP_ENV not in ("development", "testing") and not self.CHAT_API_BASE_URL.startswith("https://"):
+            raise ValueError("CHAT_API_BASE_URL must use https outside development and testing")
+        return self
+
+    @field_validator("CHAT_HISTORY_TURNS", "CHAT_HISTORY_MAX_CHARS")
+    @classmethod
+    def _check_chat_history(cls, value):
+        if value < 0:
+            raise ValueError("Chat history limits cannot be negative")
+        return value
+
+    @property
+    def chat_api_key(self) -> str:
+        key = self.CHAT_API_KEY.strip()
+        if key:
+            return key
+        # The old Groq key is only ever sent to Groq, never to a provider the operator switched to.
+        return self.GROQ_API_KEY if self.CHAT_API_BASE_URL == "https://api.groq.com/openai/v1" else ""
+
+    @property
+    def chat_model(self) -> str:
+        return self.CHAT_MODEL.strip() or self.QWEN_MODEL
+
+    @property
+    def chat_completions_url(self) -> str:
+        return f"{self.CHAT_API_BASE_URL}/chat/completions"
 
     @property
     def allowed_hosts(self) -> Optional[FrozenSet[str]]:

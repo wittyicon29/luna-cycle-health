@@ -5,19 +5,16 @@ from datetime import date
 import pytest
 
 from app.models.models import Analysis
+from app.services.chat_prompts import HEALTH_SYSTEM_PROMPT, NO_CONTEXT, TALK_SYSTEM_PROMPT
 from app.services.language import SUPPORTED_LANGUAGES, language_instruction
 from app.services.llm_service import llm_service
 from tests.test_analysis import add_periods, ai_user  # noqa: F401
 from tests.test_chat import ai_headers  # noqa: F401
 
-# SHA-256 of the prompts produced by the code at base commit 5fb4f5c (before any
-# language support), for the fixed fixtures below. English must stay byte-identical.
+# SHA-256 of the analysis prompts for the fixed fixtures below. English must stay byte-identical.
+# (qwen_system dates from base commit 5fb4f5c; qwen_user from the removal of the Hugging Face call.)
 GOLDEN = {
-    "chat_user_no_context": "8b808de67c78a95faa8d4343de4e14eb87146ef0aa17e1915d7c74155861e4f0",
-    "chat_system": "06af8a2c63ec22f7aa07cb4abde77c3416b37062205c5a3201119b28f255eff5",
-    "chat_user_with_context": "80132a73b534d650a94d1370a613d8040b1dce4eafb5a0cd7568235127ff1f05",
-    "medgemma": "ef2738387835f1da8d2457b5fa0ac8126bc48a0e35dfac5e449195304f23d6e9",
-    "qwen_user": "16e74309375b591802614ca57a83bebde32c8cc43fff8348fe3434cb5085efef",
+    "qwen_user": "5fcedf0af4306d8c4a6809530ea1c4a2303f33822b7cdbcce04eec14e5cc7e62",
     "qwen_system": "9c7ec41778cd554cbc79b81f41dee0eb3d344aef1322aa664121d646a5b0a9e3",
 }
 
@@ -34,20 +31,16 @@ def sha(text):
 
 @pytest.fixture
 def captured(monkeypatch):
-    calls = {"qwen": [], "medgemma": []}
+    calls = {"qwen": []}
     answer = {"qwen": "{}"}
 
-    async def fake_qwen(prompt, system_prompt=None, **kwargs):
-        calls["qwen"].append((prompt, system_prompt))
+    async def fake_qwen(messages, **kwargs):
+        # (user prompt, system prompt), as the tests below unpack them
+        calls["qwen"].append((messages[-1]["content"], messages[0]["content"]))
         calls.setdefault("kwargs", []).append(kwargs)
         return answer["qwen"]
 
-    async def fake_medgemma(prompt):
-        calls["medgemma"].append(prompt)
-        return "{}"
-
-    monkeypatch.setattr(llm_service, "call_qwen", fake_qwen)
-    monkeypatch.setattr(llm_service, "call_medgemma", fake_medgemma)
+    monkeypatch.setattr(llm_service, "chat_completion", fake_qwen)
     calls["answer"] = answer
     return calls
 
@@ -68,25 +61,23 @@ def analyze_with(client, headers, **extra):
     return client.post("/api/v1/analysis/", json={"analysis_type": "cycle_health", **extra}, headers=headers)
 
 
-def test_chat_prompt_unchanged_for_english(client, fixed_periods, captured):
-    # The golden context includes the latest stored analysis, so analyse first (as at capture time).
-    assert analyze_with(client, fixed_periods).status_code == 200
-    captured["qwen"].clear()
+def test_chat_prompts_for_english_are_the_plain_mode_prompts(client, fixed_periods, captured):
     assert chat(client, fixed_periods, include_context=False).status_code == 200
-    assert chat(client, fixed_periods).status_code == 200
-    assert chat(client, fixed_periods, language="en").status_code == 200
+    assert chat(client, fixed_periods, include_context=False, language="en", mode="health").status_code == 200
+    assert chat(client, fixed_periods, mode="talk").status_code == 200
 
     (u1, s1), (u2, s2), (u3, s3) = captured["qwen"]
-    assert sha(u1) == GOLDEN["chat_user_no_context"]
-    assert sha(u2) == GOLDEN["chat_user_with_context"]
-    assert {sha(s1), sha(s2), sha(s3)} == {GOLDEN["chat_system"]}
-    assert u3 == u2
-    assert "Hindi" not in s1 and "Devanagari" not in s1
+    assert s1 == s2 == HEALTH_SYSTEM_PROMPT
+    assert u1 == u2 == f"hi there\n\nUSER_DATA_CONTEXT:\n{NO_CONTEXT}"
+    assert s3 == TALK_SYSTEM_PROMPT and u3 == "hi there"
+    for system in (s1, s3):
+        assert "Devanagari" not in system and "LANGUAGE:" not in system
 
 
-def test_chat_prompt_adds_hindi_instruction_once(client, fixed_periods, captured):
-    assert chat(client, fixed_periods, include_context=False).status_code == 200
-    assert chat(client, fixed_periods, include_context=False, language="hi").status_code == 200
+@pytest.mark.parametrize("mode", ["health", "talk"])
+def test_chat_prompt_adds_hindi_instruction_once(client, fixed_periods, captured, mode):
+    assert chat(client, fixed_periods, include_context=False, mode=mode).status_code == 200
+    assert chat(client, fixed_periods, include_context=False, mode=mode, language="hi").status_code == 200
 
     (u_en, s_en), (u_hi, s_hi) = captured["qwen"]
     instruction = language_instruction("hi")
@@ -98,17 +89,17 @@ def test_chat_prompt_adds_hindi_instruction_once(client, fixed_periods, captured
 def test_analysis_prompt_unchanged_for_english(client, fixed_periods, captured):
     assert analyze_with(client, fixed_periods).status_code == 200
 
-    assert [sha(p) for p in captured["medgemma"]] == [GOLDEN["medgemma"]]
     ((prompt, system),) = captured["qwen"]
     assert sha(prompt) == GOLDEN["qwen_user"]
     assert sha(system) == GOLDEN["qwen_system"]
     assert "Hindi" not in prompt
+    # The writer is told there are no medical findings, exactly as when the removed call failed.
+    assert 'Medical: {"clinical_findings": [], "risk_factors": [], "medical_recommendations": [], "urgency": "none"' in prompt
 
 
 def test_analysis_explicit_en_matches_omitted(client, fixed_periods, captured):
     assert analyze_with(client, fixed_periods, language="en").status_code == 200
     assert sha(captured["qwen"][0][0]) == GOLDEN["qwen_user"]
-    assert [sha(p) for p in captured["medgemma"]] == [GOLDEN["medgemma"]]
 
 
 def test_analysis_prompt_keeps_json_keys_english(client, fixed_periods, captured):
@@ -122,8 +113,6 @@ def test_analysis_prompt_keeps_json_keys_english(client, fixed_periods, captured
     assert sha(system) == GOLDEN["qwen_system"]
     # The structural prompt itself is the English one plus the instruction.
     assert prompt.endswith("\n\n" + instruction)
-    # Clinical (MedGemma) prompt is unchanged.
-    assert [sha(p) for p in captured["medgemma"]] == [GOLDEN["medgemma"]]
 
 
 def test_hindi_values_round_trip(client, fixed_periods, captured, db):
@@ -149,7 +138,7 @@ def test_hindi_values_round_trip(client, fixed_periods, captured, db):
 def test_unknown_language_is_422(client, fixed_periods, captured, bad):
     assert chat(client, fixed_periods, language=bad).status_code == 422
     assert analyze_with(client, fixed_periods, language=bad).status_code == 422
-    assert captured["qwen"] == [] and captured["medgemma"] == []
+    assert captured["qwen"] == []
 
 
 def test_language_instruction_content():
@@ -184,7 +173,7 @@ def test_max_tokens_default_for_english_and_higher_for_hindi_analysis(client, fi
 
 
 @pytest.mark.parametrize("language,expected", [("en", 2048), (None, 2048), ("hi", 4096)])
-def test_call_qwen_payload_max_tokens(monkeypatch, language, expected):
+def test_chat_completion_payload_max_tokens(monkeypatch, language, expected):
     import asyncio
 
     sent = {}
@@ -212,7 +201,8 @@ def test_call_qwen_payload_max_tokens(monkeypatch, language, expected):
 
     monkeypatch.setattr("app.services.llm_service.httpx.AsyncClient", FakeClient)
     kwargs = {"max_tokens": 4096} if language == "hi" else {}
-    asyncio.run(llm_service.call_qwen("p", "s", **kwargs))
+    messages = [{"role": "system", "content": "s"}, {"role": "user", "content": "p"}]
+    asyncio.run(llm_service.chat_completion(messages, **kwargs))
     assert sent["max_tokens"] == expected
 
 

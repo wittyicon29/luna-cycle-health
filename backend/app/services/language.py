@@ -1,8 +1,7 @@
 """Language support for AI prompts.
 
-v1 scope: the Hindi instruction is appended to the user-facing prompts only (chat, and the Qwen
-report in analysis). The clinical MedGemma analysis (medical_analysis / risk_flags / health_insights)
-stays English, and fallback texts are English.
+v1 scope: the Hindi instruction is appended to the user-facing prompts (chat, and the written
+report in analysis). Fallback texts are English.
 """
 SUPPORTED_LANGUAGES = ("en", "hi")
 

@@ -7,7 +7,7 @@ from ..core.database import get_db
 from ..core.limiter import limiter
 from ..models.models import User, Analysis, Period, Questionnaire
 from ..schemas.schemas import AnalysisRequest, AnalysisResponse
-from ..services.llm_service import llm_service
+from ..services.llm_service import STATISTICS_ONLY_MODEL, llm_service
 from ..services.prediction_service import predict_next_period, get_cycle_summary
 from .auth import get_current_user
 from .billing import require_plan
@@ -62,6 +62,7 @@ async def create_analysis(request: Request, payload: AnalysisRequest, current_us
 
     if payload.analysis_type == "cycle_health":
         llm_result = await llm_service.analyze_cycle_health(period_data, questionnaire_data, stats, prediction, language=payload.language)
+        model_used = llm_result.pop("model_used", None) or STATISTICS_ONLY_MODEL
         
         # Parse the complete LLM result
         medical_analysis = llm_result.get("medical_analysis", {})
@@ -87,6 +88,7 @@ async def create_analysis(request: Request, payload: AnalysisRequest, current_us
             cycle_health_score=stats.get("health_score"),
             avg_cycle_length=int(stats.get("avg_cycle_length", 0)) if stats.get("avg_cycle_length") else None,
             cycle_std_deviation=int(stats.get("std_deviation", 0)) if stats.get("std_deviation") else None,
+            model_used=model_used,
         )
     elif payload.analysis_type == "prediction":
         analysis = Analysis(
@@ -98,6 +100,7 @@ async def create_analysis(request: Request, payload: AnalysisRequest, current_us
             cycle_health_score=stats.get("health_score"),
             avg_cycle_length=int(stats.get("avg_cycle_length", 0)) if stats.get("avg_cycle_length") else None,
             cycle_std_deviation=int(stats.get("std_deviation", 0)) if stats.get("std_deviation") else None,
+            model_used=STATISTICS_ONLY_MODEL,
         )
     else:
         raise HTTPException(status_code=400, detail="Invalid analysis type")

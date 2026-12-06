@@ -6,6 +6,7 @@ import re
 from contextvars import ContextVar
 from typing import Any, Awaitable, Callable, Dict, List, Optional
 from ..core.config import settings
+from . import ai_safety
 from .language import HINDI_MAX_TOKENS, language_instruction
 from .prediction_service import tracked_cycles_phrase, format_friendly_date, variation_clause
 
@@ -51,8 +52,12 @@ _RETRYABLE_ERRORS = (httpx.ConnectError, httpx.ConnectTimeout)
 
 Sleep = Callable[[float], Awaitable[Any]]
 
+# Analysis.model_used when no model wrote the report (provider down, unsafe output, or a
+# statistics-only analysis type).
+STATISTICS_ONLY_MODEL = "statistics-only"
+
 # Optional outer deadline (event-loop time) set by a caller with its own budget, e.g. the
-# two-model analysis; each call also has its own AI_TOTAL_TIMEOUT cap.
+# cycle analysis; each call also has its own AI_TOTAL_TIMEOUT cap.
 _deadline_var: ContextVar[Optional[float]] = ContextVar("ai_deadline", default=None)
 
 
@@ -61,6 +66,52 @@ _BACKSTOP_GRACE_SECONDS = 0.25
 
 class AITimeoutError(TimeoutError):
     """An AI call ran out of its overall time budget (callers treat it like any provider failure)."""
+
+
+class AIEmptyResponseError(RuntimeError):
+    """The provider answered but left no usable text (callers treat it like any provider failure)."""
+
+
+class UnsafeOutputError(RuntimeError):
+    """A model's text failed ai_safety.check_output (callers treat it like any provider failure)."""
+
+
+def report_text(report: Any) -> str:
+    """Every string in a parsed report (values, list items, nested), one per line, for the output check."""
+    if isinstance(report, str):
+        return report
+    if isinstance(report, dict):
+        return "\n".join(filter(None, (report_text(value) for value in report.values())))
+    if isinstance(report, (list, tuple)):
+        return "\n".join(filter(None, (report_text(item) for item in report)))
+    return ""
+
+
+_THINK_BLOCK = re.compile(r"<think\b[^>]*>.*?</think\s*>", re.DOTALL | re.IGNORECASE)
+_THINK_OPEN = re.compile(r"<think\b[^>]*>", re.IGNORECASE)
+_THINK_CLOSE = re.compile(r"</think\s*>", re.IGNORECASE)
+
+
+def strip_thinking(text: Any) -> str:
+    """Remove a reasoning model's thinking text; what is left is the answer for the user.
+
+    - every complete <think>...</think> block is removed;
+    - an opening <think> that is never closed (the model ran out of tokens while thinking) removes
+      everything from that tag on, because nothing after it is an answer;
+    - a closing </think> without its opening tag (the provider cut the start) removes everything
+      up to and including it.
+    Anything that is not a string gives "".
+    """
+    if not isinstance(text, str):
+        return ""
+    text = _THINK_BLOCK.sub("", text)
+    opened = _THINK_OPEN.search(text)
+    if opened:
+        text = text[:opened.start()]
+    closes = list(_THINK_CLOSE.finditer(text))
+    if closes:
+        text = text[closes[-1].end():]
+    return text.strip()
 
 
 def _log_failure(exc: BaseException) -> None:
@@ -124,12 +175,6 @@ class LLMService:
         # looked up at call time.
         self._client_factory = client_factory
         self._sleep = sleep
-        self.medgemma_model = settings.MEDGEMMA_MODEL
-        self.qwen_model = settings.QWEN_MODEL
-        self.hf_api_key = settings.HUGGINGFACE_API_KEY
-        self.groq_api_key = settings.GROQ_API_KEY
-        self.hf_endpoint = f"https://api-inference.huggingface.co/models/{self.medgemma_model}"
-        self.groq_endpoint = "https://api.groq.com/openai/v1/chat/completions"
 
     @staticmethod
     async def _within(deadline: float, call: Awaitable[Any]) -> Any:
@@ -150,44 +195,37 @@ class LLMService:
         factory = self._client_factory or httpx.AsyncClient
         return factory(timeout=_ai_timeout())
     
-    async def call_medgemma(self, prompt: str) -> str:
-        headers = {"Authorization": f"Bearer {self.hf_api_key}"}
-        payload = {
-            "inputs": prompt,
-            "parameters": {
-                "max_new_tokens": 1024,
-                "temperature": 0.3,
-                "return_full_text": False,
-            }
-        }
-        
-        async with self._client() as client:
-            response = await _post_with_retry(client, self.hf_endpoint, sleep=self._sleep, json=payload, headers=headers)
-            result = response.json()
-            return result[0]["generated_text"] if isinstance(result, list) else result.get("generated_text", "")
-    
-    async def call_qwen(self, prompt: str, system_prompt: str = None, max_tokens: int = 2048) -> str:
+    async def chat_completion(self, messages: List[Dict[str, str]], max_tokens: int = 2048) -> str:
+        """One non-streaming call to the configured OpenAI-compatible chat-completions API.
+
+        `messages` is the usual list of {"role": "system" | "user" | "assistant", "content": str}.
+        Returns the reply with thinking text removed. Raises AIEmptyResponseError when the provider
+        returns no text, and whatever _post_with_retry raises on transport or HTTP failure.
+        """
         headers = {
-            "Authorization": f"Bearer {self.groq_api_key}",
+            "Authorization": f"Bearer {settings.chat_api_key}",
             "Content-Type": "application/json"
         }
-        
-        messages = []
-        if system_prompt:
-            messages.append({"role": "system", "content": system_prompt})
-        messages.append({"role": "user", "content": prompt})
-        
         payload = {
-            "model": self.qwen_model,
+            "model": settings.chat_model,
             "messages": messages,
             "temperature": 0.7,
             "max_tokens": max_tokens,
         }
-        
+
         async with self._client() as client:
-            response = await _post_with_retry(client, self.groq_endpoint, sleep=self._sleep, json=payload, headers=headers)
+            response = await _post_with_retry(client, settings.chat_completions_url, sleep=self._sleep, json=payload, headers=headers)
             result = response.json()
-            return result["choices"][0]["message"]["content"]
+        try:
+            content = result["choices"][0]["message"]["content"]
+        except (KeyError, IndexError, TypeError):
+            content = None
+        answer = strip_thinking(content)
+        if not answer:
+            error = AIEmptyResponseError("AI provider returned no text")
+            _log_failure(error)
+            raise error
+        return answer
     
     def parse_llm_json(self, raw: str) -> Dict[str, Any]:
         raw = raw.strip()
@@ -241,7 +279,6 @@ Breakdown:
 {tail}"""
 
     async def analyze_cycle_health(self, period_data: List[Dict], questionnaire: Dict, stats: Dict, prediction: Dict, language: str = "en") -> Dict[str, Any]:
-        # Step 1: MedGemma
         health_breakdown = stats.get('health_breakdown', {})
         health_grade = stats.get('health_grade', 'Unknown')
         trend = stats.get('trend', 'stable')
@@ -257,41 +294,17 @@ Breakdown:
         if stats.get('health_score') is None:
             health_breakdown = {}
         
-        medgemma_prompt = f"""Analyze menstrual cycle data with detailed health scoring and probabilistic predictions. Provide clinical assessment in JSON.
+        # No medical model runs in this path. The Hugging Face MedGemma call was removed: that host
+        # no longer serves the model, so the call failed on every run. The writer gets the same empty
+        # medical analysis it got whenever that call failed, so reports are unchanged.
+        medical_analysis = {"clinical_findings": [], "risk_factors": [], "medical_recommendations": [], "urgency": "none", "key_concerns": [], "positive_indicators": [], "prediction_confidence": confidence_info.get('level', 'low'), "uncertainty_note": probabilistic_info.get('disclaimer', '')}
 
-STATS: Avg {statistics.get('average_cycle_length')} days, SD {statistics.get('cycle_std_deviation')}, Total cycles {statistics.get('data_points')}
-HEALTH ANALYSIS: {health_context}
-PREDICTION RANGE: {prediction_range.get('earliest')} to {prediction_range.get('latest')} (most likely: {prediction_range.get('most_likely')})
-CONFIDENCE: {confidence_info.get('percentage')}% {confidence_info.get('level')}
-CYCLES: {json.dumps(period_data[:6])}
-QUESTIONNAIRE: {json.dumps(questionnaire)}
-PROBABILISTIC NOTE: {probabilistic_info.get('disclaimer', '')}
-
-Focus on:
-1. Regularity patterns and consistency with confidence levels
-2. Pain levels and management effectiveness
-3. Cycle length optimization considering natural variation
-4. Symptom severity patterns
-5. Overall health implications with uncertainty acknowledgment
-
-IMPORTANT: Include uncertainty and probabilistic nature in your assessment. These are statistical predictions, not guarantees.
-
-JSON format:
-{{"clinical_findings": ["..."], "risk_factors": ["..."], "medical_recommendations": ["..."], "urgency": "none|low|medium|high", "key_concerns": ["..."], "positive_indicators": ["..."], "prediction_confidence": "high|medium|low", "uncertainty_note": "..."}}"""
-        
-        # Overall budget: MedGemma gets half, Qwen whatever is left (each call is also capped by
-        # AI_TOTAL_TIMEOUT). A timeout lands in the graceful fallbacks below.
+        # One budget for the whole analysis (the call is also capped by AI_TOTAL_TIMEOUT). A timeout
+        # lands in the graceful fallback below.
         loop = asyncio.get_running_loop()
         analysis_deadline = loop.time() + settings.ANALYSIS_TOTAL_BUDGET
-        medgemma_deadline = loop.time() + settings.ANALYSIS_TOTAL_BUDGET / 2
-        try:
-            medgemma_response = await self._within(medgemma_deadline, self.call_medgemma(medgemma_prompt))
-            medical_analysis = self.parse_llm_json(medgemma_response)
-        except Exception as e:
-            logger.warning("MedGemma analysis call failed: %s", type(e).__name__)
-            medical_analysis = {"clinical_findings": [], "risk_factors": [], "medical_recommendations": [], "urgency": "none", "key_concerns": [], "positive_indicators": [], "prediction_confidence": confidence_info.get('level', 'low'), "uncertainty_note": probabilistic_info.get('disclaimer', '')}
-        
-        # Step 2: Qwen with personality and probabilistic insights
+
+        # The writer model, with personality and probabilistic insights
         has_score = stats.get('health_score') is not None
         score_focus_line = "- Focus on health score breakdown with uncertainty context\n" if has_score else ""
         score_reference = ', "Reference specific score components"' if has_score else ""
@@ -328,10 +341,11 @@ JSON format:
   "prediction_disclaimer": "Clear probabilistic disclaimer about prediction uncertainty"
 }}
 
-Use supportive language. Explain uncertainty clearly. Be reassuring about natural variation. Avoid definitive statements. Make it feel personalized while acknowledging statistical limitations."""
-        # v1 scope: the Hindi instruction goes on this user-facing Qwen prompt only. The clinical
-        # MedGemma analysis (medical_analysis / risk_flags / health_insights) stays English, and the
-        # fallback texts below are English.
+Use supportive language. Explain uncertainty clearly. Be reassuring about natural variation. Avoid definitive statements. Make it feel personalized while acknowledging statistical limitations.
+
+Never mention fertility, ovulation, conception or PCOS. Never say or imply that the user has a medical condition. Never give a medicine dose."""
+        # v1 scope: the Hindi instruction goes on this user-facing prompt. The fallback texts below
+        # are English.
         instruction = language_instruction(language, structured=True)
         if instruction:
             qwen_prompt = qwen_prompt + "\n\n" + instruction
@@ -339,11 +353,22 @@ Use supportive language. Explain uncertainty clearly. Be reassuring about natura
         try:
             # Devanagari needs several times more tokens than English; English keeps the default cap.
             qwen_kwargs = {"max_tokens": HINDI_MAX_TOKENS} if language == "hi" else {}
+            writer_messages = [
+                {"role": "system", "content": LUNA_PERSONALITY},
+                {"role": "user", "content": qwen_prompt},
+            ]
             qwen_response = await self._within(
-                analysis_deadline, self.call_qwen(qwen_prompt, LUNA_PERSONALITY, **qwen_kwargs))
+                analysis_deadline, self.chat_completion(writer_messages, **qwen_kwargs))
             user_friendly = self.parse_llm_json(qwen_response)
+            if not isinstance(user_friendly, dict):
+                raise ValueError("the writer did not return a JSON object")
+            violation = ai_safety.check_output(report_text(user_friendly))
+            if violation:
+                raise UnsafeOutputError(violation)
+            model_used = settings.chat_model
         except Exception as e:
-            logger.warning("Qwen analysis call failed: %s", type(e).__name__)
+            logger.warning("Analysis writer call failed: %s", type(e).__name__)
+            model_used = STATISTICS_ONLY_MODEL
             user_friendly = {
                 "simple_summary": f"Based on your {tracked_cycles_phrase(statistics.get('data_points') or 0)}, there's a {confidence_info.get('percentage')}% chance your next period will arrive around {format_friendly_date(prediction_range.get('most_likely'))}{variation_clause(statistics.get('cycle_std_deviation'))}.",
                 "key_insights": medical_analysis.get("clinical_findings", []) + medical_analysis.get("positive_indicators", []),
@@ -374,7 +399,9 @@ Use supportive language. Explain uncertainty clearly. Be reassuring about natura
             "prediction_confidence": confidence_info.get('level', 'low'),
             "probabilistic_disclaimer": probabilistic_info.get('disclaimer', ''),
             "prediction_range": prediction_range,
-            "confidence_percentage": confidence_info.get('percentage', 0)
+            "confidence_percentage": confidence_info.get('percentage', 0),
+            # Not part of the stored report: api/analysis.py pops it into Analysis.model_used.
+            "model_used": model_used,
         }
 
 llm_service = LLMService()

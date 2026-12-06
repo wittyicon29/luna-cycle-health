@@ -16,6 +16,8 @@ KNOWN = {
     ("analyses", ("id",), "input_data", "json"),
     ("analyses", ("id",), "llm_response", "text"),
     ("chat_messages", ("id",), "content", "text"),
+    ("ai_reports", ("id",), "comment", "text"),
+    ("ai_reports", ("id",), "content_snapshot", "text"),
 }
 
 

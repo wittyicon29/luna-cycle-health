@@ -6,7 +6,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from ..core.database import get_db
-from ..models.models import (Analysis, ChatMessage, ConsentRecord, DailyLog, Medication,
+from ..models.models import (AIReport, Analysis, ChatMessage, ConsentRecord, DailyLog, Medication,
                              Period, Questionnaire, Subscription, User)
 from ..schemas.schemas import PeriodResponse
 from ..services.billing import ACTIVE_STATES
@@ -30,7 +30,7 @@ def delete_account(
     if payload.confirm != "DELETE":
         raise HTTPException(status_code=400, detail="Type DELETE to confirm account deletion")
 
-    db.delete(current_user)  # cascades to periods, questionnaires, chats, analyses, tokens, consents
+    db.delete(current_user)  # cascades to periods, questionnaires, chats, analyses, tokens, consents, AI reports
     db.commit()
     return {"message": "Your account and all associated data have been permanently deleted."}
 
@@ -47,6 +47,7 @@ def export_account_data(
     analyses = db.query(Analysis).filter(Analysis.user_id == uid).order_by(Analysis.created_at).all()
     messages = db.query(ChatMessage).filter(ChatMessage.user_id == uid).order_by(ChatMessage.created_at).all()
     consents = db.query(ConsentRecord).filter(ConsentRecord.user_id == uid).order_by(ConsentRecord.created_at).all()
+    reports = db.query(AIReport).filter(AIReport.user_id == uid).order_by(AIReport.created_at).all()
 
     meds = db.query(Medication).filter(Medication.user_id == uid).order_by(Medication.created_at).all()
 
@@ -99,6 +100,11 @@ def export_account_data(
             {"purpose": c.purpose, "granted": c.granted,
              "policy_version": c.policy_version, "created_at": c.created_at.isoformat()}
             for c in consents
+        ],
+        "ai_reports": [
+            {"id": str(r.id), "target_type": r.target_type, "target_id": str(r.target_id), "reason": r.reason,
+             "comment": r.comment, "content_snapshot": r.content_snapshot, "created_at": r.created_at.isoformat()}
+            for r in reports
         ],
     }
     return JSONResponse(

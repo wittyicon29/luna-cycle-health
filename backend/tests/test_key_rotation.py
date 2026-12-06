@@ -26,6 +26,7 @@ from app.core.database import Base
 from app.core.encrypted_columns import encrypted_columns
 from app.core.encryption import ENCRYPTED_PREFIX, EncryptionService
 from app.models.models import (
+    AIReport,
     Analysis,
     ChatMessage,
     DailyLog,
@@ -149,6 +150,14 @@ def seed(engine, service, rows=ROWS_PER_TABLE):
                         llm_response=f"{SENTINEL} answer {i}",
                     ),
                     ChatMessage(user_id=user.id, session_id="s", role="user", content=f"{SENTINEL} chat {i}"),
+                    AIReport(
+                        user_id=user.id,
+                        target_type="chat_message",
+                        target_id=uuid.uuid4(),
+                        reason="other",
+                        comment=f"{SENTINEL} comment {i}",
+                        content_snapshot=f"{SENTINEL} snapshot {i}",
+                    ),
                 ]
             )
         session.commit()
@@ -163,6 +172,8 @@ MODEL_FIELDS = [
     (Analysis, "input_data"),
     (Analysis, "llm_response"),
     (ChatMessage, "content"),
+    (AIReport, "comment"),
+    (AIReport, "content_snapshot"),
 ]
 
 
@@ -231,7 +242,7 @@ def test_rotation_drill_k1_to_k2(db_engine, keys):
 
     report = rotate_database(db_engine, EncryptionService([k2, k1]), apply=True, batch_size=2, encrypt_legacy=False)
 
-    assert len(report.columns) == len(encrypted_columns()) == 8
+    assert len(report.columns) == len(encrypted_columns()) == 10
     for (table, column), counts in report.columns.items():
         expected = 3 if (table, column) == ("analyses", "input_data") else ROWS_PER_TABLE
         assert counts.total == expected, (table, column)
@@ -255,7 +266,7 @@ def test_second_run_is_a_no_op(db_engine, keys):
     report = rotate_database(db_engine, service, apply=True, batch_size=3, encrypt_legacy=False)
 
     assert report.totals().rotated == 0
-    assert report.totals().already_current == report.totals().total == 5 * 7 + 3
+    assert report.totals().already_current == report.totals().total == 5 * 9 + 3
     assert raw_values(db_engine) == stored
 
 
@@ -267,8 +278,8 @@ def test_dry_run_changes_nothing(db_engine, keys):
     report = rotate_database(db_engine, EncryptionService([k2, k1]), apply=False, batch_size=2, encrypt_legacy=True)
 
     assert checksum(db_engine) == before
-    assert report.totals().rotated == 5 * 7 + 3  # "would rotate"
-    assert report.pending == 5 * 7 + 3
+    assert report.totals().rotated == 5 * 9 + 3  # "would rotate"
+    assert report.pending == 5 * 9 + 3
 
 
 def test_failure_after_committed_batches_resumes(db_engine, keys):
@@ -288,7 +299,7 @@ def test_failure_after_committed_batches_resumes(db_engine, keys):
 
     # Half-rotated database: every row still readable with the configured keys.
     done = sum(written)
-    assert 4 <= done < 38
+    assert 4 <= done < 48
     assert app_view(db_engine, service) == before
     stored = [v for v in raw_values(db_engine).values() if v]
     assert sum(decrypts_with(k2, v) for v in stored) == done
@@ -338,7 +349,7 @@ def test_only_the_new_key_works_after_rotation(db_engine, keys):
 
     with pytest.raises(ValueError):
         app_view(db_engine, EncryptionService([k1]))
-    assert len(app_view(db_engine, EncryptionService([k2]))) == 5 * 8
+    assert len(app_view(db_engine, EncryptionService([k2]))) == 5 * 10
 
 
 def test_unknown_key_aborts_without_partial_batch(db_engine, keys):

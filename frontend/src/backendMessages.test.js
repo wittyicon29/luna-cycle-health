@@ -20,6 +20,7 @@ const NOT_USER_FACING = {
   'User not found': 'token for a deleted user, treated as session expiry, the text is never rendered',
   'timestamp is not a string': 'internal Google Play response parsing error (services/billing/google.py); caught and turned into a verifier error, never sent to the app',
   'timestamp has no offset': 'internal Google Play response parsing error (services/billing/google.py); caught and turned into a verifier error, never sent to the app',
+  'the writer did not return a JSON object': 'internal error in services/llm_service.py; caught inside analyze_cycle_health and turned into the statistics-only report, never sent to the app',
 };
 
 const PY_ESCAPES = { n: '\n', t: '\t', '\\': '\\', '"': '"', "'": "'" };

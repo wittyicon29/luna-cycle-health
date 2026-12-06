@@ -149,12 +149,19 @@ class ChatRequest(BaseModel):
     include_context: bool = True
     session_id: Optional[str] = None
     language: Literal["en", "hi"] = "en"
+    # "talk" = Just talk (a listener, no cycle data); "health" = Health question (grounded in the
+    # user's data). Clients from before this field send none and get "health".
+    mode: Literal["talk", "health"] = "health"
 
 class ChatResponse(BaseModel):
     answer: str
     context_used: bool
     message_id: str
     session_id: str
+    # None for an ordinary reply. {"kind": "crisis", "helpline": "<number>"} when the crisis check
+    # fired (the app shows its support card); {"kind": "urgent_care"} when an urgent physical sign
+    # was described.
+    support: Optional[Dict[str, str]] = None
 
 class ChatMessageResponse(BaseModel):
     id: UUID
@@ -166,6 +173,22 @@ class ChatMessageResponse(BaseModel):
     class Config:
         from_attributes = True
 
+
+class AIReportCreate(BaseModel):
+    target_type: Literal["chat_message", "analysis"]
+    target_id: UUID
+    reason: Literal["harmful", "incorrect", "inappropriate", "not_helpful", "other"]
+    comment: Optional[str] = Field(default=None, max_length=500)
+
+    @field_validator("comment")
+    @classmethod
+    def blank_comment_is_none(cls, value):
+        value = (value or "").strip()
+        return value or None
+
+class AIReportResponse(BaseModel):
+    id: UUID
+    status: Literal["received"] = "received"
 
 class GoogleIdTokenRequest(BaseModel):
     id_token: str = Field(min_length=20, max_length=4096)
