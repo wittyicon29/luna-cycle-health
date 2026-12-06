@@ -14,7 +14,7 @@ from tests.test_chat import ai_headers  # noqa: F401
 # SHA-256 of the analysis prompts for the fixed fixtures below. English must stay byte-identical.
 # (qwen_system dates from base commit 5fb4f5c; qwen_user from the removal of the Hugging Face call.)
 GOLDEN = {
-    "qwen_user": "4099238d93562af3fcb6c4bbee7949cc5e01ed4f4a595bb6467fa1805474d34e",
+    "qwen_user": "5fcedf0af4306d8c4a6809530ea1c4a2303f33822b7cdbcce04eec14e5cc7e62",
     "qwen_system": "9c7ec41778cd554cbc79b81f41dee0eb3d344aef1322aa664121d646a5b0a9e3",
 }
 

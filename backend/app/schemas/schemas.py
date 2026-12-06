@@ -158,6 +158,10 @@ class ChatResponse(BaseModel):
     context_used: bool
     message_id: str
     session_id: str
+    # None for an ordinary reply. {"kind": "crisis", "helpline": "<number>"} when the crisis check
+    # fired (the app shows its support card); {"kind": "urgent_care"} when an urgent physical sign
+    # was described.
+    support: Optional[Dict[str, str]] = None
 
 class ChatMessageResponse(BaseModel):
     id: UUID

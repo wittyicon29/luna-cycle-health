@@ -6,6 +6,7 @@ import re
 from contextvars import ContextVar
 from typing import Any, Awaitable, Callable, Dict, List, Optional
 from ..core.config import settings
+from . import ai_safety
 from .language import HINDI_MAX_TOKENS, language_instruction
 from .prediction_service import tracked_cycles_phrase, format_friendly_date, variation_clause
 
@@ -69,6 +70,21 @@ class AITimeoutError(TimeoutError):
 
 class AIEmptyResponseError(RuntimeError):
     """The provider answered but left no usable text (callers treat it like any provider failure)."""
+
+
+class UnsafeOutputError(RuntimeError):
+    """A model's text failed ai_safety.check_output (callers treat it like any provider failure)."""
+
+
+def report_text(report: Any) -> str:
+    """Every string in a parsed report (values, list items, nested), one per line, for the output check."""
+    if isinstance(report, str):
+        return report
+    if isinstance(report, dict):
+        return "\n".join(filter(None, (report_text(value) for value in report.values())))
+    if isinstance(report, (list, tuple)):
+        return "\n".join(filter(None, (report_text(item) for item in report)))
+    return ""
 
 
 _THINK_BLOCK = re.compile(r"<think\b[^>]*>.*?</think\s*>", re.DOTALL | re.IGNORECASE)
@@ -325,7 +341,9 @@ JSON format:
   "prediction_disclaimer": "Clear probabilistic disclaimer about prediction uncertainty"
 }}
 
-Use supportive language. Explain uncertainty clearly. Be reassuring about natural variation. Avoid definitive statements. Make it feel personalized while acknowledging statistical limitations."""
+Use supportive language. Explain uncertainty clearly. Be reassuring about natural variation. Avoid definitive statements. Make it feel personalized while acknowledging statistical limitations.
+
+Never mention fertility, ovulation, conception or PCOS. Never say or imply that the user has a medical condition. Never give a medicine dose."""
         # v1 scope: the Hindi instruction goes on this user-facing prompt. The fallback texts below
         # are English.
         instruction = language_instruction(language, structured=True)
@@ -342,6 +360,9 @@ Use supportive language. Explain uncertainty clearly. Be reassuring about natura
             qwen_response = await self._within(
                 analysis_deadline, self.chat_completion(writer_messages, **qwen_kwargs))
             user_friendly = self.parse_llm_json(qwen_response)
+            violation = ai_safety.check_output(report_text(user_friendly))
+            if violation:
+                raise UnsafeOutputError(violation)
             model_used = settings.chat_model
         except Exception as e:
             logger.warning("Analysis writer call failed: %s", type(e).__name__)

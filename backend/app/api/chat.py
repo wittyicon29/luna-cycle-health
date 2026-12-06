@@ -13,6 +13,7 @@ from ..core.database import get_db
 from ..core.limiter import limiter
 from ..models.models import User, Period, Questionnaire, Analysis, ChatMessage
 from ..schemas.schemas import ChatMessageResponse, ChatRequest, ChatResponse
+from ..services import ai_safety
 from ..services.chat_prompts import health_user_message, system_prompt_for, trim_history
 from ..services.language import HINDI_MAX_TOKENS
 from ..services.llm_service import llm_service
@@ -114,6 +115,36 @@ def recent_session_rows(db: Session, user_id: UUID, session_id: str, max_turns: 
     return [(m.role, m.content) for m in reversed(rows)]
 
 
+async def checked_completion(messages, question: str, fallback: str, **extra) -> str:
+    """Ask the model, run the output check on its reply, regenerate once, then fall back.
+
+    Raises whatever the first model call raises (the caller decides what an outage means). After
+    that it always returns text: the first reply if it passes ai_safety.check_output, otherwise a
+    second reply written with CORRECTIVE_INSTRUCTION added to the system prompt, otherwise
+    `fallback` (also when the second call fails). Only the kind of violation is logged.
+    """
+    answer = await llm_service.chat_completion(messages, **extra)
+    violation = ai_safety.check_output(answer, question)
+    if violation is None:
+        return answer
+    logger.warning("Chat reply blocked by the output check: %s", violation)
+
+    corrected = [
+        {"role": "system", "content": messages[0]["content"] + "\n\n" + ai_safety.CORRECTIVE_INSTRUCTION},
+        *messages[1:],
+    ]
+    try:
+        answer = await llm_service.chat_completion(corrected, **extra)
+    except Exception as exc:
+        logger.error("Chat LLM call failed: %s", type(exc).__name__)
+        return fallback
+    violation = ai_safety.check_output(answer, question)
+    if violation is None:
+        return answer
+    logger.warning("Regenerated chat reply blocked by the output check: %s", violation)
+    return fallback
+
+
 router = APIRouter(prefix="/chat", tags=["Chat"])
 
 @router.get("/history", response_model=List[ChatMessageResponse])
@@ -137,42 +168,67 @@ async def ask_question(
     """One chat turn. `mode` picks the prompt: "talk" (a listener, no cycle data) or "health"
     (answers grounded in the user's data)."""
 
-    if messages_sent_today(db, current_user.id) >= chat_daily_limit_for(current_user):
+    # Safety checks on the user's own words, before the daily limit and before any model call.
+    crisis = ai_safety.detect_crisis(payload.question)
+    urgent = ai_safety.detect_urgent(payload.question) is not None
+
+    # The daily limit is unchanged for ordinary messages. A message that trips a safety check is
+    # never answered with "limit reached": it gets the fixed reply below, without a model call.
+    over_limit = messages_sent_today(db, current_user.id) >= chat_daily_limit_for(current_user)
+    if over_limit and not (crisis or urgent):
         raise HTTPException(
             status_code=429,
             detail="You've reached today's chat limit. It resets at midnight IST.",
         )
 
-    # Earlier turns of this conversation. A session id the user does not own matches no rows.
-    history = []
-    if payload.session_id and settings.CHAT_HISTORY_TURNS > 0:
-        rows = recent_session_rows(db, current_user.id, payload.session_id, settings.CHAT_HISTORY_TURNS)
-        history = trim_history(rows, settings.CHAT_HISTORY_TURNS, settings.CHAT_HISTORY_MAX_CHARS)
     session_id = payload.session_id or str(uuid.uuid4())
-
     context = ""
-    if payload.mode == "health":
-        if payload.include_context:
-            context = build_health_context(db, current_user)
-        user_content = health_user_message(payload.question, context)
-    else:
-        # Just talk: the model is not given the user's cycle data at all.
-        user_content = payload.question
+    answer = None
 
-    system_prompt = system_prompt_for(payload.mode, payload.language)
-    messages = [{"role": "system", "content": system_prompt}, *history, {"role": "user", "content": user_content}]
+    if not over_limit:
+        # Earlier turns of this conversation. A session id the user does not own matches no rows.
+        history = []
+        if payload.session_id and settings.CHAT_HISTORY_TURNS > 0:
+            rows = recent_session_rows(db, current_user.id, payload.session_id, settings.CHAT_HISTORY_TURNS)
+            history = trim_history(rows, settings.CHAT_HISTORY_TURNS, settings.CHAT_HISTORY_MAX_CHARS)
 
-    try:
-        # Devanagari needs more tokens; English keeps the default cap (no extra argument).
-        extra = {"max_tokens": HINDI_MAX_TOKENS} if payload.language == "hi" else {}
-        answer = await llm_service.chat_completion(messages, **extra)
-    except Exception as exc:
-        # Log the failure type only: the message may contain provider keys or user text.
-        logger.error("Chat LLM call failed: %s", type(exc).__name__)
-        raise HTTPException(
-            status_code=502,
-            detail="Luna is unavailable right now. Please try again in a moment.",
-        )
+        if payload.mode == "health":
+            if payload.include_context:
+                context = build_health_context(db, current_user)
+            user_content = health_user_message(payload.question, context)
+        else:
+            # Just talk: the model is not given the user's cycle data at all.
+            user_content = payload.question
+
+        system_prompt = system_prompt_for(payload.mode, payload.language)
+        if crisis:
+            system_prompt = system_prompt + "\n\n" + ai_safety.crisis_instruction()
+        messages = [{"role": "system", "content": system_prompt}, *history, {"role": "user", "content": user_content}]
+
+        fallback = ai_safety.crisis_fallback(payload.language) if crisis else ai_safety.output_fallback(payload.language)
+        try:
+            # Devanagari needs more tokens; English keeps the default cap (no extra argument).
+            extra = {"max_tokens": HINDI_MAX_TOKENS} if payload.language == "hi" else {}
+            answer = await checked_completion(messages, payload.question, fallback, **extra)
+        except Exception as exc:
+            # Log the failure type only: the message may contain provider keys or user text.
+            logger.error("Chat LLM call failed: %s", type(exc).__name__)
+            if not (crisis or urgent):
+                raise HTTPException(
+                    status_code=502,
+                    detail="Luna is unavailable right now. Please try again in a moment.",
+                )
+
+    # No model reply (provider down, or over the daily limit) on a safety hit: the fixed texts.
+    support = None
+    if answer is None and crisis:
+        answer = ai_safety.crisis_fallback(payload.language)
+    if urgent:
+        urgent_text = ai_safety.urgent_care_text(payload.language)
+        answer = urgent_text if answer is None else answer + "\n\n" + urgent_text
+        support = dict(ai_safety.URGENT_SUPPORT)
+    if crisis:
+        support = ai_safety.crisis_support()  # the support card wins when both checks fired
 
     # Explicit times one microsecond apart, so a turn always reads back as user then assistant.
     now = datetime.utcnow()
@@ -188,5 +244,6 @@ async def ask_question(
         answer=answer,
         context_used=bool(context),
         message_id=str(assistant_msg.id),
-        session_id=session_id
+        session_id=session_id,
+        support=support,
     )
