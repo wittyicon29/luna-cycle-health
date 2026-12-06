@@ -11,6 +11,7 @@ import RequiredConsentScreen from "./RequiredConsentScreen";
 import AiConsentModal from "./AiConsentModal";
 import Modal from "./Modal";
 import CrisisCard from "./CrisisCard";
+import ReportAnswer from "./ReportAnswer";
 import BillingProvider from "./billing/BillingProvider";
 import useBilling from "./billing/useBilling";
 import Paywall from "./billing/Paywall";
@@ -538,6 +539,15 @@ body{font-family:'Outfit','Noto Sans Devanagari',sans-serif;background:var(--bg)
 .support-body{font-size:.78rem;color:var(--cream);line-height:1.55;margin:0 0 .7rem}
 .support-actions{display:flex;flex-wrap:wrap;gap:.5rem}
 .support-actions a.btn{text-decoration:none}
+.report-row{margin-top:.35rem}
+.report-link{background:none;border:none;padding:0;min-height:44px;color:var(--muted);font-family:'Outfit','Noto Sans Devanagari',sans-serif;font-size:.68rem;text-decoration:underline;cursor:pointer}
+.report-link:hover{color:var(--cream)}
+.report-link:focus-visible{outline:2px solid #E8A09A;outline-offset:2px}
+.report-done{display:inline-block;padding:.6rem 0;font-size:.68rem;color:var(--muted)}
+.report-reasons{border:none;padding:0;margin:0 0 1rem;display:flex;flex-direction:column}
+.report-reasons legend{font-size:.82rem;color:var(--cream);margin-bottom:.4rem;padding:0}
+.report-reason{display:flex;align-items:center;gap:.6rem;min-height:44px;font-size:.8rem;color:var(--cream);cursor:pointer}
+.report-note{font-size:.7rem;color:var(--muted);line-height:1.5;margin:.6rem 0 0}
 @media(max-width:640px){.chat-hist-toggle,.chat-hist-back{display:inline-flex;align-items:center;justify-content:center}.chat-hist-panel{display:none}.chat-hist-panel.open{display:flex;position:absolute;inset:0;width:100%;z-index:5;border-right:none}.ch-item{min-height:44px;display:flex;align-items:center}.f-row{grid-template-columns:1fr}}
 @media(max-width:400px){.chat-ai-label{display:none}}
 `;
@@ -1453,6 +1463,9 @@ function ChatDrawer({ token, onClose }) {
                   {m.support && !dismissedSupport.includes(m.id != null ? `id:${m.id}` : `idx:${currentSessionId}:${i}`) && (
                     <CrisisCard support={m.support} onDismiss={() => { setDismissedSupport(ids => [...ids, m.id != null ? `id:${m.id}` : `idx:${currentSessionId}:${i}`]); taRef.current?.focus(); }} />
                   )}
+                  {m.role === "assistant" && m.id && !m.welcome && !("errorText" in m) && (
+                    <ReportAnswer key={m.id} label={t("Report this answer")} targetType="chat_message" targetId={m.id} token={token} />
+                  )}
                 </div>
               ))}
               {sending && <div className="bubble asst"><div className="bname">◐ Luna</div><div className="tdots"><span /><span /><span /></div></div>}
@@ -1799,6 +1812,9 @@ function AnalysisDrawer({ token, onClose }) {
                   </div>}
                   <div className="divider" />
                   {active.llm_response && <Insights raw={active.llm_response} medicalAnalysis={active.medical_analysis} userReport={active.user_report} />}
+                  {active.llm_response && active.id && (
+                    <ReportAnswer key={active.id} label={t("Report a problem")} targetType="analysis" targetId={active.id} token={token} />
+                  )}
                 </>
               ) : (
                 <div className="empty"><div className="ei">🔮</div><p>{t("No insights yet.")}<br />{(() => {
