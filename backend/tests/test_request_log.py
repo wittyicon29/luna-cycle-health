@@ -210,10 +210,10 @@ def test_inner_request_id_header_is_replaced_not_duplicated(monkeypatch):
 
 
 def test_request_id_contextvar_reaches_log_records_and_is_reset(client, ai_headers, monkeypatch, logs):
-    async def boom(prompt, system_prompt=None, **kwargs):
+    async def boom(messages, **kwargs):
         raise RuntimeError("upstream down")
 
-    monkeypatch.setattr(llm_service, "call_qwen", boom)
+    monkeypatch.setattr(llm_service, "chat_completion", boom)
     response = client.post("/api/v1/chat/ask", json={"question": "hi"}, headers=ai_headers)
     assert response.status_code == 502
     rid = response.headers["X-Request-ID"]
@@ -374,11 +374,11 @@ def test_chat_ask_success_logs_no_content(client, ai_headers, monkeypatch, logs)
     question, answer, query = sentinel("question"), sentinel("answer"), sentinel("query")
     prompts = []
 
-    async def fake(prompt, system_prompt=None, **kwargs):
-        prompts.append(prompt)
+    async def fake(messages, **kwargs):
+        prompts.append(messages[-1]["content"])
         return f"Here you go {answer}"
 
-    monkeypatch.setattr(llm_service, "call_qwen", fake)
+    monkeypatch.setattr(llm_service, "chat_completion", fake)
     headers, extra = noisy_headers(ai_headers)
     response = client.post(f"/api/v1/chat/ask?debug={query}", json={"question": f"Is {question} normal?"},
                            headers=headers)
@@ -391,9 +391,9 @@ def test_chat_ask_success_logs_no_content(client, ai_headers, monkeypatch, logs)
 def test_chat_ask_failures_log_no_content(quiet_client, ai_headers, monkeypatch, logs, failure):
     question, secret = sentinel("question"), sentinel("exc")
     if failure == "llm":
-        async def boom(prompt, system_prompt=None, **kwargs):
-            raise RuntimeError(f"provider said {secret} about {prompt}")
-        monkeypatch.setattr(llm_service, "call_qwen", boom)
+        async def boom(messages, **kwargs):
+            raise RuntimeError(f"provider said {secret} about {messages[-1]['content']}")
+        monkeypatch.setattr(llm_service, "chat_completion", boom)
         body, expected = {"question": question}, 502
     elif failure == "unhandled":
         monkeypatch.setattr("app.api.chat.messages_sent_today", _explode(secret))

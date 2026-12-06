@@ -45,6 +45,11 @@ def qwen_ok(text="hello"):
     return {"choices": [{"message": {"content": text}}]}
 
 
+def ask(service, question="question", system=None):
+    messages = ([{"role": "system", "content": system}] if system else []) + [{"role": "user", "content": question}]
+    return service.chat_completion(messages)
+
+
 def run_helper(outcomes):
     recorder, sleeps = Recorder(outcomes), Sleeps()
 
@@ -146,15 +151,15 @@ def test_timeouts_come_from_settings(monkeypatch):
     monkeypatch.setattr(settings, "AI_CONNECT_TIMEOUT", 3.0)
     monkeypatch.setattr(settings, "AI_READ_TIMEOUT", 17.0)
     service, _, _, seen = make_service([qwen_ok("hi")])
-    assert asyncio.run(service.call_qwen("question")) == "hi"
+    assert asyncio.run(ask(service)) == "hi"
     timeout = seen["timeout"]
     assert isinstance(timeout, httpx.Timeout)
     assert (timeout.connect, timeout.read, timeout.write, timeout.pool) == (3.0, 17.0, 10.0, 5.0)
 
 
-def test_call_qwen_retries_on_503(monkeypatch):
+def test_chat_completion_retries_on_503(monkeypatch):
     service, recorder, sleeps, _ = make_service([503, qwen_ok("recovered")])
-    assert asyncio.run(service.call_qwen("question", "system")) == "recovered"
+    assert asyncio.run(ask(service, system="system")) == "recovered"
     assert recorder.calls == 2 and sleeps.delays == [0.5]
 
 
@@ -165,10 +170,10 @@ def test_call_medgemma_retries_on_connect_error_and_uses_timeouts():
     assert seen["timeout"].read == settings.AI_READ_TIMEOUT
 
 
-def test_call_qwen_does_not_retry_429():
+def test_chat_completion_does_not_retry_429():
     service, recorder, sleeps, _ = make_service([429, qwen_ok()])
     with pytest.raises(httpx.HTTPStatusError):
-        asyncio.run(service.call_qwen("question"))
+        asyncio.run(ask(service))
     assert recorder.calls == 1 and sleeps.delays == []
 
 
@@ -194,7 +199,7 @@ def test_failure_logs_class_name_only(caplog, outcomes, exc_name):
     caplog.set_level(logging.DEBUG)
     service, _, _, _ = make_service(outcomes)
     with pytest.raises(httpx.HTTPError):
-        asyncio.run(service.call_qwen(f"my secret question {PROMPT_SENTINEL}", f"system {PROMPT_SENTINEL}"))
+        asyncio.run(ask(service, f"my secret question {PROMPT_SENTINEL}", f"system {PROMPT_SENTINEL}"))
     failures = [r for r in caplog.records if r.getMessage().startswith("LLM call failed: ")]
     assert failures and all(r.getMessage() == f"LLM call failed: {exc_name}" for r in failures)
     assert all(r.levelno == logging.WARNING for r in failures)
@@ -363,13 +368,13 @@ def test_analysis_gives_medgemma_a_share_and_qwen_the_rest(monkeypatch):
         seen["medgemma"] = llm_module._deadline_var.get() - asyncio.get_running_loop().time()
         return "{}"
 
-    async def fake_qwen(prompt, system_prompt=None, **kwargs):
+    async def fake_qwen(messages, **kwargs):
         seen["qwen"] = llm_module._deadline_var.get() - asyncio.get_running_loop().time()
         return "{}"
 
     service = LLMService()
     monkeypatch.setattr(service, "call_medgemma", fake_medgemma)
-    monkeypatch.setattr(service, "call_qwen", fake_qwen)
+    monkeypatch.setattr(service, "chat_completion", fake_qwen)
     asyncio.run(service.analyze_cycle_health([], {}, {}, {}))
     assert 39 < seen["medgemma"] <= 40
     assert 79 < seen["qwen"] <= 80

@@ -18,8 +18,12 @@ def capture(monkeypatch):
         prompts.append(prompt)
         return "{}"
 
+    async def fake_chat(messages, **kwargs):
+        prompts.append(messages[-1]["content"])
+        return "{}"
+
     monkeypatch.setattr(llm_service, "call_medgemma", fake)
-    monkeypatch.setattr(llm_service, "call_qwen", fake)
+    monkeypatch.setattr(llm_service, "chat_completion", fake_chat)
     return prompts
 
 

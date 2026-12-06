@@ -63,6 +63,37 @@ class AITimeoutError(TimeoutError):
     """An AI call ran out of its overall time budget (callers treat it like any provider failure)."""
 
 
+class AIEmptyResponseError(RuntimeError):
+    """The provider answered but left no usable text (callers treat it like any provider failure)."""
+
+
+_THINK_BLOCK = re.compile(r"<think\b[^>]*>.*?</think\s*>", re.DOTALL | re.IGNORECASE)
+_THINK_OPEN = re.compile(r"<think\b[^>]*>", re.IGNORECASE)
+_THINK_CLOSE = re.compile(r"</think\s*>", re.IGNORECASE)
+
+
+def strip_thinking(text: Any) -> str:
+    """Remove a reasoning model's thinking text; what is left is the answer for the user.
+
+    - every complete <think>...</think> block is removed;
+    - an opening <think> that is never closed (the model ran out of tokens while thinking) removes
+      everything from that tag on, because nothing after it is an answer;
+    - a closing </think> without its opening tag (the provider cut the start) removes everything
+      up to and including it.
+    Anything that is not a string gives "".
+    """
+    if not isinstance(text, str):
+        return ""
+    text = _THINK_BLOCK.sub("", text)
+    opened = _THINK_OPEN.search(text)
+    if opened:
+        text = text[:opened.start()]
+    closes = list(_THINK_CLOSE.finditer(text))
+    if closes:
+        text = text[closes[-1].end():]
+    return text.strip()
+
+
 def _log_failure(exc: BaseException) -> None:
     # Class name only: messages can contain the URL, provider keys or response text.
     logger.warning("LLM call failed: %s", type(exc).__name__)
@@ -125,11 +156,8 @@ class LLMService:
         self._client_factory = client_factory
         self._sleep = sleep
         self.medgemma_model = settings.MEDGEMMA_MODEL
-        self.qwen_model = settings.QWEN_MODEL
         self.hf_api_key = settings.HUGGINGFACE_API_KEY
-        self.groq_api_key = settings.GROQ_API_KEY
         self.hf_endpoint = f"https://api-inference.huggingface.co/models/{self.medgemma_model}"
-        self.groq_endpoint = "https://api.groq.com/openai/v1/chat/completions"
 
     @staticmethod
     async def _within(deadline: float, call: Awaitable[Any]) -> Any:
@@ -166,28 +194,37 @@ class LLMService:
             result = response.json()
             return result[0]["generated_text"] if isinstance(result, list) else result.get("generated_text", "")
     
-    async def call_qwen(self, prompt: str, system_prompt: str = None, max_tokens: int = 2048) -> str:
+    async def chat_completion(self, messages: List[Dict[str, str]], max_tokens: int = 2048) -> str:
+        """One non-streaming call to the configured OpenAI-compatible chat-completions API.
+
+        `messages` is the usual list of {"role": "system" | "user" | "assistant", "content": str}.
+        Returns the reply with thinking text removed. Raises AIEmptyResponseError when the provider
+        returns no text, and whatever _post_with_retry raises on transport or HTTP failure.
+        """
         headers = {
-            "Authorization": f"Bearer {self.groq_api_key}",
+            "Authorization": f"Bearer {settings.chat_api_key}",
             "Content-Type": "application/json"
         }
-        
-        messages = []
-        if system_prompt:
-            messages.append({"role": "system", "content": system_prompt})
-        messages.append({"role": "user", "content": prompt})
-        
         payload = {
-            "model": self.qwen_model,
+            "model": settings.chat_model,
             "messages": messages,
             "temperature": 0.7,
             "max_tokens": max_tokens,
         }
-        
+
         async with self._client() as client:
-            response = await _post_with_retry(client, self.groq_endpoint, sleep=self._sleep, json=payload, headers=headers)
+            response = await _post_with_retry(client, settings.chat_completions_url, sleep=self._sleep, json=payload, headers=headers)
             result = response.json()
-            return result["choices"][0]["message"]["content"]
+        try:
+            content = result["choices"][0]["message"]["content"]
+        except (KeyError, IndexError, TypeError):
+            content = None
+        answer = strip_thinking(content)
+        if not answer:
+            error = AIEmptyResponseError("AI provider returned no text")
+            _log_failure(error)
+            raise error
+        return answer
     
     def parse_llm_json(self, raw: str) -> Dict[str, Any]:
         raw = raw.strip()
@@ -339,8 +376,12 @@ Use supportive language. Explain uncertainty clearly. Be reassuring about natura
         try:
             # Devanagari needs several times more tokens than English; English keeps the default cap.
             qwen_kwargs = {"max_tokens": HINDI_MAX_TOKENS} if language == "hi" else {}
+            writer_messages = [
+                {"role": "system", "content": LUNA_PERSONALITY},
+                {"role": "user", "content": qwen_prompt},
+            ]
             qwen_response = await self._within(
-                analysis_deadline, self.call_qwen(qwen_prompt, LUNA_PERSONALITY, **qwen_kwargs))
+                analysis_deadline, self.chat_completion(writer_messages, **qwen_kwargs))
             user_friendly = self.parse_llm_json(qwen_response)
         except Exception as e:
             logger.warning("Qwen analysis call failed: %s", type(e).__name__)

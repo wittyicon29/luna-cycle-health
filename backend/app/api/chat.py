@@ -174,7 +174,11 @@ Now write your reply to the user following these rules."""
     try:
         # Devanagari needs more tokens; English keeps the default cap (no extra argument).
         extra = {"max_tokens": HINDI_MAX_TOKENS} if payload.language == "hi" else {}
-        answer = await llm_service.call_qwen(user_prompt, system_prompt, **extra)
+        messages = [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_prompt},
+        ]
+        answer = await llm_service.chat_completion(messages, **extra)
     except Exception as exc:
         # Log the failure type only: the message may contain provider keys or user text.
         logger.error("Chat LLM call failed: %s", type(exc).__name__)

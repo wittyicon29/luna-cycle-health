@@ -18,10 +18,10 @@ def ai_headers(client, auth_headers):
 
 @pytest.fixture
 def fake_llm(monkeypatch):
-    async def fake(prompt, system_prompt=None):
+    async def fake(messages, **kwargs):
         return "Hello from Luna"
 
-    monkeypatch.setattr(llm_service, "call_qwen", fake)
+    monkeypatch.setattr(llm_service, "chat_completion", fake)
 
 
 def ask(client, headers, question="How long is a typical cycle?"):
@@ -37,10 +37,10 @@ def test_chat_happy_path_stores_both_messages(client, ai_headers, fake_llm, db):
 
 
 def test_llm_failure_hides_details_and_stores_nothing(client, ai_headers, db, monkeypatch):
-    async def boom(prompt, system_prompt=None):
+    async def boom(messages, **kwargs):
         raise RuntimeError("secret upstream detail gsk_abc123")
 
-    monkeypatch.setattr(llm_service, "call_qwen", boom)
+    monkeypatch.setattr(llm_service, "chat_completion", boom)
 
     response = ask(client, ai_headers)
 

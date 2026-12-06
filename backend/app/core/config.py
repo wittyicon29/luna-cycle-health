@@ -92,6 +92,12 @@ class Settings(BaseSettings):
     REDIS_URL: str = "redis://localhost:6379/0"
     HUGGINGFACE_API_KEY: str = ""
     MEDGEMMA_MODEL: str = "google/medgemma-1.5-4b-it"
+    # Chat and report-writing model: any OpenAI-compatible chat-completions API. The default is
+    # Groq, as before. CHAT_API_KEY / CHAT_MODEL left empty fall back to GROQ_API_KEY / QWEN_MODEL,
+    # the names used before the client became provider-neutral.
+    CHAT_API_BASE_URL: str = "https://api.groq.com/openai/v1"
+    CHAT_API_KEY: str = ""
+    CHAT_MODEL: str = ""
     GROQ_API_KEY: str = ""
     QWEN_MODEL: str = "qwen/qwen3-32b"
     APP_ENV: str = "development"
@@ -253,6 +259,33 @@ class Settings(BaseSettings):
         if not value > 0:  # also rejects NaN
             raise ValueError("AI timeouts must be positive")
         return value
+
+    @field_validator("CHAT_API_BASE_URL")
+    @classmethod
+    def _check_chat_api_base_url(cls, value):
+        value = value.strip().rstrip("/")
+        if not re.fullmatch(r"https?://[^\s/]+(/\S*)?", value):
+            raise ValueError("CHAT_API_BASE_URL must be an http(s) URL")
+        return value
+
+    @model_validator(mode="after")
+    def _check_chat_provider(self):
+        # User messages and health data travel to this URL: plain http only on a developer machine.
+        if self.APP_ENV not in ("development", "testing") and not self.CHAT_API_BASE_URL.startswith("https://"):
+            raise ValueError("CHAT_API_BASE_URL must use https outside development and testing")
+        return self
+
+    @property
+    def chat_api_key(self) -> str:
+        return self.CHAT_API_KEY.strip() or self.GROQ_API_KEY
+
+    @property
+    def chat_model(self) -> str:
+        return self.CHAT_MODEL.strip() or self.QWEN_MODEL
+
+    @property
+    def chat_completions_url(self) -> str:
+        return f"{self.CHAT_API_BASE_URL}/chat/completions"
 
     @property
     def allowed_hosts(self) -> Optional[FrozenSet[str]]:

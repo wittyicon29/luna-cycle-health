@@ -26,7 +26,7 @@ def _h(user):
 def llm(monkeypatch):
     chat = AsyncMock(return_value="Hello from Luna")
     analysis = AsyncMock(return_value={"simple_summary": "ok"})
-    monkeypatch.setattr(llm_service, "call_qwen", chat)
+    monkeypatch.setattr(llm_service, "chat_completion", chat)
     monkeypatch.setattr(llm_service, "analyze_cycle_health", analysis)
     return chat, analysis
 

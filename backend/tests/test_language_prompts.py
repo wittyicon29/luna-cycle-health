@@ -37,8 +37,9 @@ def captured(monkeypatch):
     calls = {"qwen": [], "medgemma": []}
     answer = {"qwen": "{}"}
 
-    async def fake_qwen(prompt, system_prompt=None, **kwargs):
-        calls["qwen"].append((prompt, system_prompt))
+    async def fake_qwen(messages, **kwargs):
+        # (user prompt, system prompt), as the tests below unpack them
+        calls["qwen"].append((messages[-1]["content"], messages[0]["content"]))
         calls.setdefault("kwargs", []).append(kwargs)
         return answer["qwen"]
 
@@ -46,7 +47,7 @@ def captured(monkeypatch):
         calls["medgemma"].append(prompt)
         return "{}"
 
-    monkeypatch.setattr(llm_service, "call_qwen", fake_qwen)
+    monkeypatch.setattr(llm_service, "chat_completion", fake_qwen)
     monkeypatch.setattr(llm_service, "call_medgemma", fake_medgemma)
     calls["answer"] = answer
     return calls
@@ -184,7 +185,7 @@ def test_max_tokens_default_for_english_and_higher_for_hindi_analysis(client, fi
 
 
 @pytest.mark.parametrize("language,expected", [("en", 2048), (None, 2048), ("hi", 4096)])
-def test_call_qwen_payload_max_tokens(monkeypatch, language, expected):
+def test_chat_completion_payload_max_tokens(monkeypatch, language, expected):
     import asyncio
 
     sent = {}
@@ -212,7 +213,8 @@ def test_call_qwen_payload_max_tokens(monkeypatch, language, expected):
 
     monkeypatch.setattr("app.services.llm_service.httpx.AsyncClient", FakeClient)
     kwargs = {"max_tokens": 4096} if language == "hi" else {}
-    asyncio.run(llm_service.call_qwen("p", "s", **kwargs))
+    messages = [{"role": "system", "content": "s"}, {"role": "user", "content": "p"}]
+    asyncio.run(llm_service.chat_completion(messages, **kwargs))
     assert sent["max_tokens"] == expected
 
 
