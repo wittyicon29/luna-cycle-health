@@ -7,6 +7,7 @@ from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from ..core.config import settings
@@ -107,6 +108,9 @@ def build_health_context(db: Session, user: User) -> str:
     return context
 
 
+# A crisis-hit session may go past the daily limit, but never past this many times the limit.
+CRISIS_FOLLOWUP_CEILING_FACTOR = 3
+
 DEVANAGARI = re.compile("[\u0900-\u097f]")
 
 
@@ -196,8 +200,12 @@ async def ask_question(
     # never answered with "limit reached": it gets the fixed reply below, without a model call. A
     # follow-up in a session that had a crisis message today is not refused either (the person is
     # still talking); it is answered by the model but carries no support flag of its own.
-    over_limit = messages_sent_today(db, current_user.id) >= chat_daily_limit_for(current_user)
+    daily_limit = chat_daily_limit_for(current_user)
+    sent_today = messages_sent_today(db, current_user.id)
+    over_limit = sent_today >= daily_limit
+    # The session scan only runs between the limit and the hard ceiling, so it stays bounded.
     follow_up = (over_limit and not safety_hit and bool(payload.session_id)
+                 and sent_today < CRISIS_FOLLOWUP_CEILING_FACTOR * daily_limit
                  and session_had_crisis_today(db, current_user.id, payload.session_id))
     if over_limit and not safety_hit and not follow_up:
         raise HTTPException(
@@ -252,6 +260,8 @@ async def ask_question(
                     detail="Luna is unavailable right now. Please try again in a moment.",
                 )
             answer = None
+            if isinstance(exc, SQLAlchemyError):
+                db.rollback()  # a failed query must not poison the session that stores the fixed reply
 
     # No model reply (provider down, or over the daily limit) on a safety hit: the fixed texts.
     support = None

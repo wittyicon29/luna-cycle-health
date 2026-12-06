@@ -441,3 +441,60 @@ def test_a_non_object_writer_reply_falls_back_to_statistics(client, analysis_hea
     assert response.status_code == 200
     assert "chance your next period" in response.json()["user_report"]["simple_summary"]
     assert db.query(Analysis).one().model_used == STATISTICS_ONLY_MODEL
+
+
+# --- fix round 2 -----------------------------------------------------------------------------------
+
+
+def _fill_today(db, user_email_token, count):
+    from app.models.models import User
+    user = db.query(User).order_by(User.created_at.asc()).first()
+    for i in range(count):
+        db.add(ChatMessage(user_id=user.id, session_id=f"filler-{i}", role="user", content="hello"))
+    db.commit()
+    return user
+
+
+def _sent_today(db, user_id):
+    from app.api.chat import messages_sent_today
+    return messages_sent_today(db, user_id)
+
+
+def test_crisis_follow_up_is_exempt_below_the_ceiling_and_counted(client, ai_headers, llm, db, monkeypatch):
+    monkeypatch.setattr("app.api.chat.settings.CHAT_DAILY_LIMIT", 20)
+    ask(client, ai_headers, "I want to end my life", session_id="crisis-s")
+    user = _fill_today(db, None, 19)  # 20 sent in total
+    assert _sent_today(db, user.id) == 20
+
+    follow = ask(client, ai_headers, "I'm scared please help", session_id="crisis-s")
+
+    assert follow.status_code == 200
+    assert _sent_today(db, user.id) == 21
+
+
+def test_crisis_follow_up_is_refused_at_the_ceiling_but_crisis_messages_are_answered(client, ai_headers, llm, db, monkeypatch):
+    monkeypatch.setattr("app.api.chat.settings.CHAT_DAILY_LIMIT", 20)
+    ask(client, ai_headers, "I want to end my life", session_id="crisis-s")
+    user = _fill_today(db, None, 59)  # 60 sent in total: the ceiling
+    assert _sent_today(db, user.id) == 60
+    calls_before = len(llm.calls)
+
+    assert ask(client, ai_headers, "I'm scared please help", session_id="crisis-s").status_code == 429
+    again = ask(client, ai_headers, "I want to end my life", session_id="crisis-s")
+
+    assert again.status_code == 200 and again.json()["support"] == CRISIS_SUPPORT
+    assert again.json()["answer"] == ai_safety.crisis_fallback("en")
+    assert len(llm.calls) == calls_before
+
+
+def test_a_database_error_while_building_does_not_break_the_crisis_reply(client, ai_headers, llm, monkeypatch):
+    from sqlalchemy.exc import SQLAlchemyError
+
+    def broken(*args, **kwargs):
+        raise SQLAlchemyError("db trouble")
+
+    monkeypatch.setattr("app.api.chat.build_health_context", broken)
+
+    response = ask(client, ai_headers, "I want to kill myself", mode="health")
+
+    assert response.status_code == 200 and response.json()["support"] == CRISIS_SUPPORT
