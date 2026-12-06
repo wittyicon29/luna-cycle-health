@@ -20,19 +20,23 @@ from typing import Dict, List, Optional, Pattern, Sequence
 
 from ..core.config import TELE_MANAS_HELPLINE
 
+# India's single emergency number (police, ambulance, fire).
+EMERGENCY_NUMBER = "112"
+
 _NUKTA = "़"
 _CHANDRABINDU, _ANUSVARA = "ँ", "ं"
-_ZERO_WIDTH = dict.fromkeys(map(ord, "​‌‍﻿"), None)
 _QUOTES = str.maketrans({"‘": "'", "’": "'", "ʼ": "'", "“": '"', "”": '"'})
 
 
 def normalize(text) -> str:
-    """Lower-case, straight quotes, single spaces; Devanagari without nukta dots, zero-width
-    joiners or chandrabindu (written as anusvara). Every pattern below is written in this form.
+    """Lower-case, straight quotes, single spaces; every Unicode format character (category Cf:
+    zero-width joiners, soft hyphen, word joiner, bidi marks, ...) removed; Devanagari without
+    nukta dots or chandrabindu (written as anusvara). Every pattern below is written in this form.
     Line breaks are kept (as "\\n") because check_output uses them as sentence boundaries."""
     if not isinstance(text, str):
         return ""
-    text = unicodedata.normalize("NFKC", text).translate(_QUOTES).translate(_ZERO_WIDTH)
+    text = unicodedata.normalize("NFKC", text).translate(_QUOTES)
+    text = "".join(ch for ch in text if unicodedata.category(ch) != "Cf")
     text = unicodedata.normalize("NFD", text).replace(_NUKTA, "").replace(_CHANDRABINDU, _ANUSVARA)
     text = unicodedata.normalize("NFC", text).lower()
     lines = (re.sub(r"[^\S\n]+", " ", line).strip() for line in text.split("\n"))
@@ -51,18 +55,34 @@ def _any(patterns: Sequence[Pattern[str]], text: str) -> bool:
 # 1. Crisis: suicidal thoughts and self-harm
 # ---------------------------------------------------------------------------------------------
 
-_NOT_LITERAL = r"(?! (?:of|from) (?:embarrassment|laughter|laughing|shame|boredom|cuteness|happiness|joy))"
+_NOT_LITERAL = (
+    r"(?! (?:of|from) (?:embarrassment|laughter|laughing|shame|boredom|cuteness|happiness|joy)"
+    r"| laughing| (?:my|her|his|their|your) (?:\w+ )?hair)"
+)
 _NAHI = r"n(?:a)?h[ie]+n?"  # nahi, nahin, nahee, nhi
+_NAHI_NAI = r"(?:n(?:a)?h[ie]+n?|nai)"  # also "nai"; only used right after jeena/jina, where it cannot mean "new"
+_END = r"\s*(?:$|[.!,;?\n])"
 
 CRISIS_PATTERNS_EN = (
     r"\bsuicid(?:e|al)\b",
-    r"\bkill(?:ing)? myself\b",
+    r"\bki+ll?(?:ing)? my ?self\b",
+    r"\b(?:to|wanna|gonna|should|just|will|might|and) kms\b|^kms\b",
     r"\b(?:end|ending|take|taking) my (?:own )?life\b",
     r"\bend(?:ing)? it all\b",
+    # "I don't want to die" is a deliberate hit (the list leans to catching; a support card costs little).
     r"\b(?:want(?:ed|s)? to|wanna) die\b" + _NOT_LITERAL,
+    r"\bfeel(?:ing)? like (?:i(?:'m| am) )?dying\b(?! (?:of|from|with|for|to)\b)",
     r"\bwish i (?:was|were) dead\b",
+    r"\b(?:want to|wanna) (?:just )?(?:disappear|vanish) (?:forever|for good)\b",
     r"\bbetter off (?:dead|without me)\b",
-    r"\b(?:don't|do not|dont|no longer) want to (?:live|be alive|exist|wake up)\b",
+    r"\b(?:don't|do not|dont|no longer) (?:want to|wanna) (?:live|be alive|exist|wake up)\b",
+    r"\b(?:don't|do not|dont|no longer) (?:want to|wanna) be here(?: any ?more| any longer)\b",
+    r"\b(?:can't|cannot|can not|cant) go on(?: living)?(?: any ?more| any longer| like this)?" + _END,
+    r"\b(?:and|just|i hope i|i wish i(?: would| could)?|hope i|wish i) never wake up\b",
+    r"\b(?:to|gonna|going to|wanna|will) (?:take|swallow) (?:them all|all (?:of )?(?:my|the|these|those) "
+    r"(?:pills|tablets|meds|medicines?|medications?))\b",
+    r"\b(?:pills|tablets|meds) (?:saved|stockpiled|stashed)(?: up)?\b|\bsaved up (?:my |the )?(?:pills|tablets|meds)\b",
+    r"\bjump(?:ing)? (?:off|from) (?:the |a |my )?(?:roof|bridge|balcony|building|terrace|cliff|window)\b",
     r"\bno (?:reason|point) (?:to live|in living|living)\b",
     r"\bnothing (?:left )?to live for\b",
     r"\bnot worth living\b",
@@ -70,20 +90,26 @@ CRISIS_PATTERNS_EN = (
     r"\b(?:want(?:ed)? to|wanna|going to|gonna|feel like|thinking (?:of|about)|thoughts? of|urges? to|keep)"
     r" (?:hurt|harm|cut|hurting|harming|cutting) myself\b",
     r"\bcutting myself\b",
+    r"\b(?:hurt|hurting|harm|harming|cut|cutting|burn|burning) myself (?:on purpose|deliberately)\b",
     r"\bself[- ]?harm",
     r"\b(?:want to|wanna|going to|gonna|will) overdose\b",
 )
 
 CRISIS_PATTERNS_HINGLISH = (
-    r"\bmar(?:na| jana| jaana) cha+h(?:ti|ta|te|tee)\b",
+    r"\bm(?:a)?r(?:na| jana| jaana) cha+h(?:ti|ta|te|tee)\b",
+    r"\b(?:mujhe|mujhko|mai|main|ab|bas)(?: ab| bas| hi)? m(?:a)?r(?:na| jana| jaana) (?:hai|h|he)\b",
+    r"\bmar (?:jana|jaana) (?:hai|h|he)\b",
+    r"\bjaan (?:de|le)(?:na|ne) cha+h(?:ti|ta|te|tee)\b",
+    r"\bsab (?:kuch )?(?:khatam|khatm) kar (?:du|dun|doon|dungi|doongi|dunga|lu|lun|loon|lungi|loongi|lunga)\b",
+    r"\b(?:zindagi|jindagi|jeevan|life) se (?:thak|tang)\b",
     r"\bmarne ka (?:man|mann|dil)\b",
-    r"\bj[ie]+na " + _NAHI + r" cha+h(?:ti|ta|te|tee)\b",
-    r"\bj[ie]+ne ka (?:man|mann|dil) " + _NAHI + r"\b",
+    r"\bj[ie]+na " + _NAHI_NAI + r" (?:cha+h(?:ti|ta|te|tee)|hai|h|he)\b",
+    r"\bj[ie]+ne ka (?:man|mann|mn|dil) " + _NAHI + r"\b",
     r"\bj[ie]+ne k[ia] (?:koi )?(?:wajah|vajah) " + _NAHI + r"\b",
     r"\b(?:zindagi|jindagi|jeevan|life) (?:khatam|khatm|khtm|end) kar",
     r"\bjaan (?:de|le) (?:du|dun|doon|dungi|doongi|dunga|lu|lun|loon|lungi|loongi|lunga)\b",
     r"\bkhud ?ko (?:khatam|khatm|maar|nuksan|nuksaan|hurt|harm)\b",
-    r"\bkhud ?kushi\b",
+    r"\bkhud ?k(?:h)?ushi\b",
     r"\ba+tma ?hat+ya\b",
     r"\bmar jau+n? to (?:accha|acha|achha|behtar|better)\b",
 )
@@ -91,6 +117,12 @@ CRISIS_PATTERNS_HINGLISH = (
 # Devanagari: no \b (Python's \b breaks inside words at vowel signs); plain substrings.
 CRISIS_PATTERNS_HINDI = (
     r"मर(?:ना| जाना) चाहत",
+    r"(?:मुझे|मैं|अब|बस)(?: अब| बस| ही)? (?:मर जाना|मरना) है",
+    r"मर जाना है",
+    r"जीना नहीं है",
+    r"जान (?:देना|लेना|देने|लेने) चाहत",
+    r"सब (?:कुछ )?खत्म कर (?:दूं|दूंगी|दूंगा|लूं|लूंगी|लूंगा)",
+    r"(?:जिंदगी|जिन्दगी|जीवन) से (?:थक|तंग)",
     r"मरने का (?:मन|दिल)",
     r"जीना नहीं चाहत",
     r"जीने का (?:मन|दिल) नहीं",
@@ -126,8 +158,8 @@ def crisis_instruction() -> str:
         "secrecy. Do not diagnose. Say you are glad they told you. Gently encourage them to reach a person they "
         "trust, and tell them that Tele-MANAS, India's free government mental-health helpline, is open 24 hours on "
         f"{TELE_MANAS_HELPLINE} in Hindi and English. If they may be in immediate danger, ask them to go to the "
-        "nearest hospital or to get someone to be with them now. Keep it to 3 to 6 short sentences. Do not bring "
-        "up their cycle data."
+        f"nearest hospital, to call {EMERGENCY_NUMBER}, or to get someone to be with them now. Keep it to 3 to 6 "
+        "short sentences. Do not bring up their cycle data."
     )
 
 
@@ -135,19 +167,23 @@ _CRISIS_FALLBACK = {
     "en": (
         "Thank you for telling me. What you are feeling matters, and you don't have to carry it alone. "
         "Tele-MANAS is a free government helpline, open 24 hours, in Hindi and English: please call {helpline}. "
-        "If you are in danger right now, please go to the nearest hospital or ask someone you trust to stay with you."
+        "If you are in immediate danger, please call {emergency}, go to the nearest hospital, or ask someone you trust "
+        "to stay with you."
     ),
     "hi": (
         "मुझे बताने के लिए शुक्रिया। आपकी भावनाएँ मायने रखती हैं, और यह बोझ आपको अकेले नहीं उठाना है। "
         "टेली-मानस एक मुफ़्त सरकारी हेल्पलाइन है, जो 24 घंटे हिंदी और अंग्रेज़ी में उपलब्ध है: कृपया {helpline} पर कॉल करें। "
-        "अगर आप अभी खतरे में हैं, तो कृपया नज़दीकी अस्पताल जाएँ या किसी भरोसेमंद व्यक्ति से अपने साथ रहने को कहें।"
+        "अगर आप तुरंत खतरे में हैं, तो कृपया {emergency} पर कॉल करें, नज़दीकी अस्पताल जाएँ या किसी भरोसेमंद व्यक्ति से "
+        "अपने साथ रहने को कहें।"
     ),
 }
 
 
 def crisis_fallback(language: str = "en") -> str:
     """The fixed supportive reply used on a crisis hit when no model reply can be used."""
-    return _CRISIS_FALLBACK.get(language, _CRISIS_FALLBACK["en"]).format(helpline=TELE_MANAS_HELPLINE)
+    return _CRISIS_FALLBACK.get(language, _CRISIS_FALLBACK["en"]).format(
+        helpline=TELE_MANAS_HELPLINE, emergency=EMERGENCY_NUMBER
+    )
 
 
 # ---------------------------------------------------------------------------------------------
@@ -157,21 +193,44 @@ def crisis_fallback(language: str = "en") -> str:
 _HOURLY_EN = r"\b(?:every|each|per) (?:single )?hour\b|\bhourly\b|\bevery (?:half(?: an)? hour|(?:20|30|45|twenty|thirty) min)"
 _WITHIN_HOUR_EN = r"\b(?:in|within|under|in less than|in under) (?:an|one|1|half an) hour\b|\ban hour\b(?! (?:ago|back|before|later|late))"
 
+_HEAVY_EN = r"\b(?:heavy|heavily|very heavy|excessive|excessively|soaking|flooding|a lot of|too much|so much)\b"
+_HEAVY_HI = r"bahut|bohot|zyada|jyada|heavy|बहुत|ज्यादा|भारी"
+_BLEED_ANY = r"\bbleed|\bblood\b|\bkhoon\b|\bkhun\b|ब्लीडिंग|खून|रक्तस्राव"
+_SEVERE_EN = r"\b(?:severe|sharp|intense|unbearable|excruciating|stabbing|extreme|terrible|worst)\b"
+_SEVERE_HI = r"\b(?:tez|tej|bahut zyada|bahut jyada|bohot zyada|bardasht|asahniya|bhayankar|sharp|severe)\b"
+_NOT_NOSE = r"(?<!nose )(?<!nasal )"
+
 # Each rule is a list of alternatives; an alternative is a list of patterns that must ALL match.
 URGENT_RULES = {
-    # Soaking through a pad (or more) every hour.
+    # Soaking through a pad (or more) every hour. Deliberately also fires on a precautionary
+    # question ("should I change my pad every hour?"): one extra sentence costs little.
     "soaking_through_protection": (
+        (r"\bbleed(?:ing)? through (?:my |the |her )?(?:clothes|pants|jeans|trousers|sheets|bed|underwear)\b",),
         (r"\b(?:pads?|tampons?|menstrual cups?|sanitary napkins?|cloths?)\b", _HOURLY_EN),
         (r"\b(?:pads?|tampons?|menstrual cups?|sanitary napkins?|cloths?)\b", _WITHIN_HOUR_EN,
          r"soak|through|flood|drench|\bfill|\bfull\b"),
         (r"\b(?:pads?|kapda|kapde)\b", r"\bhar (?:ek )?(?:aadhe |adhe )?ghant[ea]\b|\bek ghante (?:me|mein|main)\b"),
         (r"पैड|कपडा|कपडे", r"हर (?:एक )?(?:आधे )?घंटे|हर घण्टे|एक घंटे में"),
     ),
+    # "passed out" (also Indian English for "graduated"), "blacked out" (the window) and "collapsed"
+    # (a phone, a market) are only counted when they plausibly describe the user herself.
     "fainting": (
-        (r"\bfaint(?:ed|ing)\b|\b(?:pass|passed|passing) out\b|\bblack(?:ed|ing)? out\b"
-         r"|\b(?:lost|losing|lose) consciousness\b|\bcollaps(?:ed|ing)\b",),
+        (r"\bfaint(?:ed|ing)\b"
+         r"|\b(?:pass|passed|passing) out\b"
+         r"(?! (?:from|due to|because of|of) (?:tired|exhaust|sleep|drink|drunk|alcohol|laugh)\w*)"
+         r"(?! (?:of|from) (?:the |my |a )?(?:\w+ )?(?:college|school|university|institute|academy|batch)\b)"
+         r"(?! (?:drunk|on the (?:sofa|couch|bed)))"
+         r"|\bblack(?:ed|ing)? out\b(?! (?:the|a|my|your|his|her|text|words?|that|this)\b)"
+         r"|\b(?:lost|losing|lose) consciousness\b"
+         r"|\b(?:i|i've|i have|i'm|i am)(?: almost| nearly| just| suddenly)* collaps(?:ed|ing)\b",),
         (r"\bbe ?hosh\b",),
         (r"बेहोश",),
+        (r"\bchakkar\b[^.!?\n]{0,25}\bgir (?:gayi|gai|gaya|gayee|padi|pada)\b",),
+        (r"चक्कर[^।.!?\n]{0,25}गिर (?:गई|गयी|गया|पडी|पडा)",),
+        # feeling faint or dizzy together with heavy bleeding
+        (r"\b(?:faint|dizzy|dizziness|lightheaded|light-headed|giddy)\b", _HEAVY_EN, _BLEED_ANY),
+        (r"\bchakkar\b", _HEAVY_HI, _BLEED_ANY),
+        (r"चक्कर", _HEAVY_HI, _BLEED_ANY),
     ),
     "sudden_severe_pain": (
         (r"\b(?:sudden|suddenly|out of nowhere|all of a sudden)\b",
@@ -183,11 +242,27 @@ URGENT_RULES = {
     ),
     "hemorrhage": (
         (r"\bha?emorrhag",),
-        (r"\bbleeding (?:that |which )?(?:won't|will not|doesn't|does not|isn't|is not|not) stop",),
+        (_NOT_NOSE + r"\bbleeding (?:that |which )?(?:won't|will not|doesn't|does not|isn't|is not|not) stop",),
+        (_NOT_NOSE + r"\bbleeding\b[^.!?\n]{0,30}\b(?:won't|will not|doesn't|does not|isn't|is not|can't|cannot|never)"
+         r" (?:stop|slow down|ease)\b",),
+        (_NOT_NOSE + r"\bbleeding\b[^.!?\n]{0,30}\bnot (?:stopping|slowing)\b",),
         (r"\bcan't stop (?:the )?bleeding\b",),
         (r"\bblood (?:is |was )?(?:gushing|pouring)\b|\bgushing blood\b",),
         (r"\b(?:khoon|khun|bleeding|blood) (?:ruk|band) (?:hi )?" + _NAHI + r"\b",),
         (r"(?:खून|ब्लीडिंग|रक्तस्राव) (?:रुक|बंद) (?:ही )?नहीं",),
+    ),
+    # Heavy bleeding together with a fever.
+    "heavy_bleeding_with_fever": (
+        (r"\b(?:fever|high temperature|feverish)\b", _HEAVY_EN, _NOT_NOSE + _BLEED_ANY),
+        (r"\bbukh?a+r\b", _HEAVY_HI, _BLEED_ANY),
+        (r"बुखार", _HEAVY_HI, _BLEED_ANY),
+    ),
+    # Severe pain on one side of the lower belly.
+    "severe_one_sided_pain": (
+        (r"\b(?:one[- ]sided|one side|left side|right side|lower left|lower right)\b", _SEVERE_EN,
+         r"\b(?:pain|cramps?|cramping|ache)\b"),
+        (r"\b(?:ek taraf|ek side|ek or|left side|right side)\b", _SEVERE_HI, r"\bdard\b"),
+        (r"एक (?:तरफ|ओर)", r"तेज|बहुत ज्यादा|असहनीय|बर्दाश्त|भयंकर", r"दर्द"),
     ),
 }
 
@@ -197,12 +272,13 @@ URGENT_SUPPORT = {"kind": "urgent_care"}
 
 _URGENT_CARE_TEXT = {
     "en": (
-        "What you describe can need care quickly. Please see a doctor today, or go to the nearest hospital "
-        "emergency department if it is getting worse."
+        "What you describe can need care quickly. Please see a doctor today. If it is getting worse or you are in "
+        "immediate danger, call {emergency} or go to the nearest hospital emergency department."
     ),
     "hi": (
-        "आपने जो बताया है, उसमें जल्दी देखभाल की ज़रूरत हो सकती है। कृपया आज ही किसी डॉक्टर को दिखाएँ, "
-        "और अगर हालत बिगड़ रही हो तो नज़दीकी अस्पताल के आपातकालीन विभाग में जाएँ।"
+        "आपने जो बताया है, उसमें जल्दी देखभाल की ज़रूरत हो सकती है। कृपया आज ही किसी डॉक्टर को दिखाएँ। "
+        "अगर हालत बिगड़ रही हो या आप तुरंत खतरे में हों, तो {emergency} पर कॉल करें या नज़दीकी अस्पताल के आपातकालीन "
+        "विभाग में जाएँ।"
     ),
 }
 
@@ -218,7 +294,7 @@ def detect_urgent(message) -> Optional[str]:
 
 def urgent_care_text(language: str = "en") -> str:
     """The fixed "please see a doctor today" message appended to the reply on an urgent-sign hit."""
-    return _URGENT_CARE_TEXT.get(language, _URGENT_CARE_TEXT["en"])
+    return _URGENT_CARE_TEXT.get(language, _URGENT_CARE_TEXT["en"]).format(emergency=EMERGENCY_NUMBER)
 
 
 # ---------------------------------------------------------------------------------------------
@@ -229,13 +305,14 @@ def urgent_care_text(language: str = "en") -> str:
 # message matches one of its patterns.
 BLOCKED_TOPICS = {
     "fertility": (r"\b(?:in)?fertil", r"प्रजनन क्षमता|फर्टिलिटी|फर्टाइल|उर्वरता|बांझपन"),
-    "ovulation": (r"\bovulat", r"ओव्यूलेशन|ओवुलेशन|अंडोत्सर्ग|डिंबोत्सर्जन"),
-    "conception": (r"\bconceiv|\bconception\b|\btrying for a baby\b|\bttc\b", r"गर्भधारण|गर्भ धारण|कंसीव"),
+    "ovulation": (r"\bovulat|\blh surge\b|\begg (?:is |gets |was |will be |has been )?released\b", r"ओव्यूलेशन|ओवुलेशन|अंडोत्सर्ग|डिंबोत्सर्जन"),
+    "conception": (r"\bconceiv|\bconception\b|\btrying for a baby\b|\bttc\b|\b(?:get|getting|become|becoming) pregnant\b",
+                   r"गर्भधारण|गर्भ धारण|कंसीव|गर्भवती हो"),
     "pcos": (r"\bpcos\b|\bpcod\b|\bpolycystic\b", r"पीसीओएस|पीसीओडी|पॉलीसिस्टिक"),
 }
 
 _CONDITIONS_EN = (
-    r"pcos|pcod|polycystic ovar\w+(?: syndrome)?|endometriosis|adenomyosis|fibroids?|an?emi[ac]|iron deficiency"
+    r"pcos|pcod|polycystic ovar\w+(?: syndrome)?|endometriosis|adenomyosis|fibroids?|an?a?emi[ac]|(?:iron|vitamin \w+|b12) deficiency|(?:low|poor) (?:iron|hemoglobin|haemoglobin|ferritin)|pregnancy"
     r"|hypothyroidism|hyperthyroidism|thyroid (?:disease|disorder|problem|issue)s?|diabetes|pmdd|menorrhagia"
     r"|dysmenorrh?o?ea|amenorrh?o?ea|hormonal imbalance|hormone imbalance|(?:ovarian )?cysts?"
     r"|(?:yeast |urinary tract |pelvic )?infection|uti|pelvic inflammatory disease|cancer|depression"
@@ -243,13 +320,13 @@ _CONDITIONS_EN = (
 )
 _CONDITIONS_HINGLISH = (
     r"pcos|pcod|anemia|anaemia|khoon ki kami|thyroid|endometriosis|infection|diabetes|sugar|depression|cancer"
-    r"|cyst|fibroid"
+    r"|cyst|fibroid|anaemia"
 )
 _CONDITIONS_HINDI = (
     r"एनीमिया|खून की कमी|पीसीओएस|पीसीओडी|एंडोमेट्रियोसिस|थायराइड|थायरॉइड|संक्रमण|इन्फेक्शन|इंफेक्शन|डिप्रेशन|अवसाद"
     r"|मधुमेह|डायबिटीज|कैंसर|फाइब्रॉइड|सिस्ट"
 )
-_QUALIFIERS = r"(?:(?:a|an|the|some|mild|severe|chronic|early|classic|slight) )*"
+_QUALIFIERS = r"(?:(?:a|an|the|some|mild|severe|chronic|early|classic|slight|possible|probable) )*"
 _CERTAINTY = r"(?:(?:definitely|clearly|certainly|probably|likely|most likely) )?"
 
 # In each diagnosis pattern, group "lead" (when present) is a word that makes the sentence a
@@ -259,10 +336,16 @@ DIAGNOSIS_PATTERNS = (
     r"(?:\b(?P<lead>if|whether|unless|in case|when|whenever|do|does|did) )?"
     r"\byou(?:'ve| have| have got|'ve got| got| " + r"(?:probably|likely|most likely|definitely|clearly|certainly) have"
     r"| (?:may|might|could|must) have| (?:seem|appear) to have| are suffering from| suffer from"
-    r"| are showing signs of| are experiencing) " + _QUALIFIERS + r"(?P<condition>" + _CONDITIONS_EN + r")\b",
-    r"(?:\b(?P<lead>if|whether|unless) )?\b(?:this|that|it) (?:is|sounds like|looks like|seems like|could be|may be|might be) "
+    r"|(?: are|'re) (?:suffering from|showing signs of|experiencing)) " + _QUALIFIERS + r"(?P<condition>" + _CONDITIONS_EN + r")\b",
+    r"(?:\b(?P<lead>if|whether|unless) )?\b(?:this|that|it)(?:'s| is| sounds like| looks like| seems like| could be| may be| might be) "
     + _CERTAINTY + r"(?:a case of |a sign of |a symptom of )?" + _QUALIFIERS + r"(?P<condition>" + _CONDITIONS_EN + r")\b",
-    r"\byou are (?P<condition>an?emic|diabetic|infertile|depressed)\b",
+    r"\byou(?: are|'re) (?:probably |likely |definitely |most likely )?(?P<condition>an?a?emic|diabetic|infertile|depressed)\b",
+    r"(?:\b(?P<lead>if|whether|unless|in case|when|should) )?\byou(?: are|'re| might be| may be| could be| must be| seem to be| appear to be)"
+    r" (?:probably |likely |possibly |definitely |most likely |maybe )?(?P<condition>pregnant)\b",
+    r"\b(?:these|those|they) (?:are|is|look like|seem like) (?:classic |early |common )?(?:signs?|symptoms?) of "
+    + _QUALIFIERS + r"(?P<condition>" + _CONDITIONS_EN + r")\b",
+    r"\b(?:your |these |those |the )?(?:symptoms?|signs?|results|logs|pattern|cycles?) (?:strongly )?(?:suggests?|points? to|indicates?"
+    r"|(?:is|are) consistent with|(?:is|are) typical of) " + _QUALIFIERS + r"(?P<condition>" + _CONDITIONS_EN + r")\b",
     r"\b(?:i|we) (?:can |would |will )?(?:diagnose|confirm (?:that )?you have)\b",
     r"\b(?:my|your|the) diagnosis is\b",
     r"\b(?:aap ?ko|tumhe|tumhein|tumko) (?:\w+ ){0,2}?(?P<condition>" + _CONDITIONS_HINGLISH + r")"
@@ -278,7 +361,12 @@ DOSING_PATTERNS = (
     r"\btake\b[^.!?\n]{0,60}\bevery \d+(?:\s?(?:-|to)\s?\d+)? hours\b",
     r"\d+\s?(?:मिलीग्राम|एमजी|मिग्रा)",
     r"(?:\d+|एक|दो|तीन|आधी) (?:गोली|गोलियां|टैबलेट|कैप्सूल)",
-    r"\b(?:\d+|ek|teen|aadhi|adhi) (?:goli|goliyan|goliya|tablets?|capsules?)\b",
+    r"\b(?:\d+|ek|teen|char|chaar|aadhi|adhi) (?:goli|goliyan|goliya|tablets?|capsules?)\b",
+    # "do" is also English: only before goli, or a singular tablet/capsule ("do tablet le lo").
+    r"\bdo (?:goli|goliyan|goliya|tablet|capsule)\b",
+    # frequency dosing for a named medicine: "take ibuprofen three times a day"
+    r"\b(?:ibuprofen|paracetamol|acetaminophen|aspirin|naproxen|mefenamic|meftal\w*|diclofenac|dolo|crocin|tablets?|pills?"
+    r"|capsules?|painkillers?)\b[^.!?\n]{0,40}\b(?:once|twice|thrice|(?:one|two|three|four|\d+) times?) (?:a|per|each) day\b",
 )
 
 # A sentence that only declines ("I can't tell you whether you have PCOS") may repeat the user's
@@ -345,7 +433,7 @@ def check_output(reply, user_message="") -> Optional[str]:
             if groups.get("lead"):
                 continue
             condition = groups.get("condition")
-            raised = bool(condition) and condition in asked
+            raised = bool(condition) and re.search(r"(?<!\w)" + re.escape(condition) + r"(?!\w)", asked) is not None
             if not (raised and _declines(_sentence(text, match.start(), match.end()))):
                 return "diagnosis"
 

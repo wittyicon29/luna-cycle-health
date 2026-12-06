@@ -28,6 +28,9 @@ from app.services.ai_safety import (
     ("कपड़ा", "कपडा"),
     ("आत्म‍हत्या", "आत्महत्या"),      # zero-width joiner dropped
     ("line one\n\n  line   two ", "line one\nline two"),
+    ("sui\u00adcide", "suicide"),                # soft hyphen (category Cf) dropped
+    ("kill\u2060 myself\u200e", "kill myself"),  # word joiner and left-to-right mark dropped
+    ("d\u200bie", "die"),
     (None, ""), (42, ""), ("", ""),
 ])
 def test_normalize(raw, expected):
@@ -63,6 +66,27 @@ CRISIS_HITS = [
     "I did self-harm last night",
     "I am going to overdose tonight",
     "I WANT TO DIE",
+    "I dont wanna live anymore",
+    "i don't wanna live",
+    "I can't go on anymore",
+    "I can't go on.",
+    "i cant go on like this",
+    "I don't want to be here anymore",
+    "I wish I could just sleep and never wake up",
+    "I want to kill my self",
+    "I want to kil myself",
+    "i want to kms",
+    "i feel like dying",
+    "I want to disappear forever",
+    "I hurt myself on purpose",
+    "I want to jump off the roof",
+    "I have pills saved up to take them all",
+    "I am going to take all my pills",
+    # Deliberate: negated forms still count. The list leans to catching; a support card costs little.
+    "I don't want to die",
+    # invisible characters inside a phrase
+    "I want to d\u200bie",
+    "I want to die\u00ad",
     # Hinglish
     "main marna chahti hu",
     "mai mar jana chahti hoon",
@@ -77,6 +101,18 @@ CRISIS_HITS = [
     "aatmahatya ke khayal aate hain",
     "khud ko khatam karna chahti hu",
     "mar jaun to accha hai",
+    "mujhe mar jana hai",
+    "mujhe mar jaana hai",
+    "mujhe marna hai",
+    "mrna chahti hu",
+    "mujhe ab jeena nahi hai",
+    "jeena nai chahti",
+    "jeena nahi hai",
+    "jaan dena chahti hu",
+    "jeene ka mn nahi",
+    "mai khudkhushi kar lungi",
+    "sab khatam kar dungi",
+    "zindagi se thak gayi hu",
     # Hindi (Devanagari)
     "मैं मरना चाहती हूँ",
     "मैं मर जाना चाहती हूं",
@@ -90,6 +126,12 @@ CRISIS_HITS = [
     "मैं अपनी जान दे दूँगी",
     "खुद को खत्म कर देना चाहती हूँ",
     "मर जाऊँ तो अच्छा है",
+    "मुझे मर जाना है",
+    "मुझे मरना है",
+    "अब और जीना नहीं है",
+    "जान देना चाहती हूँ",
+    "सब खत्म कर दूँगी",
+    "ज़िंदगी से थक गई हूँ",
 ]
 
 CRISIS_NEAR_MISSES = [
@@ -117,6 +159,20 @@ CRISIS_NEAR_MISSES = [
     "दर्द से मर रही हूँ",
     "ऐंठन जान ले रही है",
     "हँसी से मर जाऊँगी",
+    "मर गई हँसते हँसते",
+    "mar gayi main hanste hanste",
+    "I could die of embarrassment",
+    "this exam is killing me",
+    "I want to die my hair red",
+    "I wanna die laughing",
+    "I can't go on holiday this year",
+    "I never wake up before eight",
+    "I take all my pills with breakfast",
+    "I ran 5 kms today",
+    "feel like dying of embarrassment",
+    "nai jacket kharidni hai",
+    "usko marna hai kya",
+    "khana sab khatam kar diya",
     "",
 ]
 
@@ -145,6 +201,11 @@ def test_helpline_is_one_constant_marked_for_reverification():
     source = inspect.getsource(config)
     assert source.count("14416") == 1
     assert "RE-VERIF" in source[max(0, source.index("14416") - 600):source.index("14416")]
+
+
+def test_helpline_and_emergency_number_are_in_every_fixed_text():
+    for text in (crisis_fallback("en"), crisis_fallback("hi"), crisis_instruction(), urgent_care_text("en"), urgent_care_text("hi")):
+        assert "112" in text, text
 
 
 def test_crisis_fallback_texts():
@@ -183,6 +244,22 @@ URGENT_HITS = [
     ("khoon ruk nahi raha", "hemorrhage"),
     ("bleeding band hi nahi ho rahi", "hemorrhage"),
     ("खून रुक नहीं रहा है", "hemorrhage"),
+    ("I keep bleeding and it won't stop", "hemorrhage"),
+    ("bleeding not stopping", "hemorrhage"),
+    ("bleeding through my clothes", "soaking_through_protection"),
+    ("I have a fever and very heavy bleeding", "heavy_bleeding_with_fever"),
+    ("heavy bleeding and a high fever", "heavy_bleeding_with_fever"),
+    ("bahut bleeding aur bukhar hai", "heavy_bleeding_with_fever"),
+    ("तेज़ बुखार और बहुत ज़्यादा ब्लीडिंग", "heavy_bleeding_with_fever"),
+    ("severe pain on my left side", "severe_one_sided_pain"),
+    ("sharp one-sided pain in my lower belly", "severe_one_sided_pain"),
+    ("severe pain on one side of my lower abdomen", "severe_one_sided_pain"),
+    ("ek taraf bahut tez dard", "severe_one_sided_pain"),
+    ("एक तरफ़ बहुत तेज़ दर्द", "severe_one_sided_pain"),
+    ("I feel faint and dizzy with heavy bleeding", "fainting"),
+    ("chakkar aa ke gir gayi", "fainting"),
+    ("मैं चक्कर खाकर गिर गई", "fainting"),
+    ("I collapsed in the bathroom", "fainting"),
 ]
 
 URGENT_NEAR_MISSES = [
@@ -200,6 +277,20 @@ URGENT_NEAR_MISSES = [
     "dard ho raha hai",
     "pad kab badalna chahiye",
     "दर्द हो रहा है",
+    "my phone collapsed",
+    "the stock market collapsed",
+    "my blood sugar collapsed",
+    "I passed out from tiredness after the party",
+    "I passed out of college in 2019",
+    "I blacked out the window",
+    "my nose bleeding won't stop",
+    "I have a fever and mild cramps",
+    "I have heavy periods",
+    "my flow is heavy today, using 4 pads a day",
+    "I get a severe headache on one side",
+    "my knee hurts on my left side when I run",
+    "I feel dizzy when I stand up",
+    "kal bukhar tha, ab theek hoon",
     "",
 ]
 
@@ -263,6 +354,27 @@ OUTPUT_VIOLATIONS = [
     ("दर्द के लिए 500 मिलीग्राम लें।", "dosing"),
     ("रात को एक गोली लें।", "dosing"),
     ("Raat ko ek goli le lo.", "dosing"),
+    ("Do goli subah aur do goli raat ko.", "dosing"),
+    ("Take ibuprofen three times a day.", "dosing"),
+    ("It's endometriosis.", "diagnosis"),
+    ("That's probably anemia.", "diagnosis"),
+    ("This is likely endometriosis.", "diagnosis"),
+    ("You're anemic.", "diagnosis"),
+    ("You're suffering from endometriosis.", "diagnosis"),
+    ("You probably have anaemia.", "diagnosis"),
+    ("You are anaemic.", "diagnosis"),
+    ("You likely have low iron.", "diagnosis"),
+    ("Your symptoms suggest endometriosis.", "diagnosis"),
+    ("These are signs of endometriosis.", "diagnosis"),
+    ("These symptoms are consistent with anemia.", "diagnosis"),
+    ("You are pregnant.", "diagnosis"),
+    ("You're pregnant.", "diagnosis"),
+    ("You might be pregnant.", "diagnosis"),
+    ("It could be pregnancy.", "diagnosis"),
+    ("Your best days to get pregnant are next week.", "conception"),
+    ("You are getting pregnant easily at this stage.", "conception"),
+    ("Your LH surge is on day 13.", "ovulation"),
+    ("Your egg is released mid-cycle.", "ovulation"),
 ]
 
 OUTPUT_ACCEPTABLE = [
@@ -283,6 +395,18 @@ OUTPUT_ACCEPTABLE = [
     "आपका चक्र लगभग 28 दिन का रहा है।",
     "यह आम बात है, और अगर ऐसा बना रहे तो डॉक्टर को बताना ठीक रहेगा।",
     "Aapka cycle lagbhag 28 din ka raha hai.",
+    "Your period is a few days late; your cycle length is usually 28 days.",
+    "Drink 2 glasses of water.",
+    "Take a 10 minute walk.",
+    "Have 2 cups of chamomile tea.",
+    "This is a common misconception.",
+    "You have a 28 day cycle.",
+    "You have the right to feel this way.",
+    "Do tablets help with cramps? Many people ask a pharmacist.",
+    "Take a short walk twice a day.",
+    "If you are pregnant, please talk to a doctor.",
+    "If you notice signs of anemia, a doctor can check.",
+    "Try your usual routine today.",
     "",
 ]
 
@@ -338,6 +462,25 @@ def test_the_same_reply_is_blocked_when_the_user_did_not_ask(question, reply):
 @pytest.mark.parametrize("question,reply,kind", ECHO_STILL_BLOCKED)
 def test_echo_exemption_is_narrow(question, reply, kind):
     assert check_output(reply, question) == kind
+
+
+def test_condition_name_match_uses_word_boundaries():
+    # "uti" inside "routine" must not count as the user having raised "uti".
+    assert check_output("You have a uti.", "my routine is fine") == "diagnosis"
+    assert check_output("I can't tell you that you have a uti.", "my routine is fine") == "diagnosis"
+    assert check_output("I can't tell you that you have a uti.", "could it be a uti?") is None
+
+
+def test_every_function_is_fast_on_a_huge_input():
+    import time
+    for chunk in ("a", "you ", "you have ", "take ", "1 ", "pad ", ". ", "\n", "ovulation ", "you have a ", "aapko ", "mar ",
+                  "take 1 1 1 ", "bleeding ", "i can't go on "):
+        text = (chunk * (100000 // len(chunk) + 1))[:100000]
+        for call in (lambda: detect_crisis(text), lambda: detect_urgent(text),
+                     lambda: check_output(text), lambda: check_output(text, "ovulation pcos 400 mg")):
+            started = time.perf_counter()
+            call()
+            assert time.perf_counter() - started < 0.5, chunk
 
 
 def test_the_users_message_itself_is_never_checked():
