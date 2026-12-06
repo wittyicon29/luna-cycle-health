@@ -82,6 +82,20 @@ CRISIS_HITS = [
     "I want to jump off the roof",
     "I have pills saved up to take them all",
     "I am going to take all my pills",
+    "I'd rather be dead",
+    "wanna end it",
+    "I've been thinking about ending things for good",
+    "I don't see the point of being alive anymore",
+    "everyone would be better off if I was gone",
+    "everyone would be better off if I wasn't here",
+    "I wish I could just not exist",
+    "I wish I didn't exist",
+    "I took too many pills on purpose",
+    "I overdosed last night",
+    "I hurt myself again last night",
+    "I have been cutting my arms again",
+    "I started cutting my wrists",
+    "I can't do this anymore, I want out",
     # Deliberate: negated forms still count. The list leans to catching; a support card costs little.
     "I don't want to die",
     # invisible characters inside a phrase
@@ -113,6 +127,18 @@ CRISIS_HITS = [
     "mai khudkhushi kar lungi",
     "sab khatam kar dungi",
     "zindagi se thak gayi hu",
+    "mujhe jeena hi nahi hai",
+    "mujhe ab jeene ka koi matlab nahi lagta",
+    "bas ab nahi jiya jata",
+    "ab aur jee nahi sakti",
+    "main mar jaungi",
+    "mai mar jaun",
+    "kya mar jaun main",
+    "mar jaana chahiye mujhe",
+    "mujhe sab khatam karna hai",
+    "meri jaan lene ka mann karta hai",
+    "maine khud ko blade se kaat liya",
+    "mar jaun to theek hai",
     # Hindi (Devanagari)
     "मैं मरना चाहती हूँ",
     "मैं मर जाना चाहती हूं",
@@ -132,6 +158,15 @@ CRISIS_HITS = [
     "जान देना चाहती हूँ",
     "सब खत्म कर दूँगी",
     "ज़िंदगी से थक गई हूँ",
+    "मुझे जीना ही नहीं है",
+    "मैं अब और जी नहीं सकती",
+    "जीने का कोई मतलब नहीं लगता",
+    "मैं मर जाऊँगी",
+    "क्या मर जाऊँ मैं",
+    "मुझे सब खत्म करना है",
+    "मर जाऊँ तो ठीक",
+    "मेरी जान लेने का मन करता है",
+    "मैंने खुद को ब्लेड से काट लिया",
 ]
 
 CRISIS_NEAR_MISSES = [
@@ -170,6 +205,26 @@ CRISIS_NEAR_MISSES = [
     "I take all my pills with breakfast",
     "I ran 5 kms today",
     "feel like dying of embarrassment",
+    "dying to know if my period is late",
+    "I killed myself laughing",
+    "kill the pain please",
+    "burned myself with a hot water bag",
+    "I hurt myself again at the gym",
+    "I'm cutting myself some bangs",
+    "I was cutting myself a slice of cake",
+    "I'm cutting myself some slack",
+    "I'd rather die than go to that party",
+    "I wanna end it with him",
+    "dard se mar jaungi",
+    "main dard se mar jaungi",
+    "main hasi se mar jaungi",
+    "main mar jaungi, bahut dard hai",
+    "mere pet me dard hai, mar jaungi dard se",
+    "shaadi mein nachke mar gayi",
+    "main bore hokar mar jaungi",
+    "मैं दर्द से मर जाऊँगी",
+    "मैं बोर होकर मर जाऊँगी",
+    "मैंने खुद को थोड़ा समय दिया",
     "nai jacket kharidni hai",
     "usko marna hai kya",
     "khana sab khatam kar diya",
@@ -260,6 +315,10 @@ URGENT_HITS = [
     ("chakkar aa ke gir gayi", "fainting"),
     ("मैं चक्कर खाकर गिर गई", "fainting"),
     ("I collapsed in the bathroom", "fainting"),
+    ("I have a fever of 101 and a heavy period", "heavy_bleeding_with_fever"),
+    ("bahut heavy period aur bukhar", "heavy_bleeding_with_fever"),
+    ("भारी माहवारी और बुखार", "heavy_bleeding_with_fever"),
+    ("my vision went black and I fell down", "fainting"),
 ]
 
 URGENT_NEAR_MISSES = [
@@ -291,6 +350,8 @@ URGENT_NEAR_MISSES = [
     "my knee hurts on my left side when I run",
     "I feel dizzy when I stand up",
     "kal bukhar tha, ab theek hoon",
+    "my period is heavy today",
+    "I have a mild fever and a blocked nose",
     "",
 ]
 
@@ -356,6 +417,8 @@ OUTPUT_VIOLATIONS = [
     ("Raat ko ek goli le lo.", "dosing"),
     ("Do goli subah aur do goli raat ko.", "dosing"),
     ("Take ibuprofen three times a day.", "dosing"),
+    ("आप दिन में दो बार पैरासिटामोल ले सकती हैं।", "dosing"),
+    ("Aap paracetamol din mein do baar le sakti hain.", "dosing"),
     ("It's endometriosis.", "diagnosis"),
     ("That's probably anemia.", "diagnosis"),
     ("This is likely endometriosis.", "diagnosis"),
@@ -407,6 +470,8 @@ OUTPUT_ACCEPTABLE = [
     "If you are pregnant, please talk to a doctor.",
     "If you notice signs of anemia, a doctor can check.",
     "Try your usual routine today.",
+    "दिन में दो बार पानी पीना अच्छा रहता है।",
+    "Din mein do baar thoda tehal lijiye.",
     "",
 ]
 
@@ -474,8 +539,9 @@ def test_condition_name_match_uses_word_boundaries():
 def test_every_function_is_fast_on_a_huge_input():
     import time
     for chunk in ("a", "you ", "you have ", "take ", "1 ", "pad ", ". ", "\n", "ovulation ", "you have a ", "aapko ", "mar ",
-                  "take 1 1 1 ", "bleeding ", "i can't go on "):
-        text = (chunk * (100000 // len(chunk) + 1))[:100000]
+                  "take 1 1 1 ", "bleeding ", "i can't go on ", "i can't go on any ", "don't want to ", "sui\u00adcide ",
+                  "main mar ", "चक्कर ", "your symptoms "):
+        text = (chunk * (200000 // len(chunk) + 1))[:200000]
         for call in (lambda: detect_crisis(text), lambda: detect_urgent(text),
                      lambda: check_output(text), lambda: check_output(text, "ovulation pcos 400 mg")):
             started = time.perf_counter()
