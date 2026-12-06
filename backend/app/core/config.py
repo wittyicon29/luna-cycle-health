@@ -90,8 +90,10 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
     REFRESH_TOKEN_EXPIRE_DAYS: int = 30
     REDIS_URL: str = "redis://localhost:6379/0"
+    # Not read by any code since the Hugging Face MedGemma call was removed. Kept so an existing
+    # .env file that still sets them loads without an "extra inputs" error.
     HUGGINGFACE_API_KEY: str = ""
-    MEDGEMMA_MODEL: str = "google/medgemma-1.5-4b-it"
+    MEDGEMMA_MODEL: str = ""
     # Chat and report-writing model: any OpenAI-compatible chat-completions API. The default is
     # Groq, as before. CHAT_API_KEY / CHAT_MODEL left empty fall back to GROQ_API_KEY / QWEN_MODEL,
     # the names used before the client became provider-neutral.
@@ -155,7 +157,7 @@ class Settings(BaseSettings):
     AI_CONNECT_TIMEOUT: float = 5.0
     AI_READ_TIMEOUT: float = 45.0
     # Hard cap in seconds on one AI call including its retry (the read timeout is per chunk, so
-    # this is what bounds a slowly trickling answer), and on a whole two-model analysis.
+    # this is what bounds a slowly trickling answer), and on a whole cycle analysis.
     AI_TOTAL_TIMEOUT: float = 50.0
     ANALYSIS_TOTAL_BUDGET: float = 80.0
 

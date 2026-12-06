@@ -21,7 +21,6 @@ def ai_down(monkeypatch):
     async def down(*args, **kwargs):
         raise RuntimeError("provider down")
 
-    monkeypatch.setattr(llm_service, "call_medgemma", down)
     monkeypatch.setattr(llm_service, "chat_completion", down)
 
 

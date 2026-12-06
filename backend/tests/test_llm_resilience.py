@@ -163,13 +163,6 @@ def test_chat_completion_retries_on_503(monkeypatch):
     assert recorder.calls == 2 and sleeps.delays == [0.5]
 
 
-def test_call_medgemma_retries_on_connect_error_and_uses_timeouts():
-    service, recorder, sleeps, seen = make_service([_connect_error(), [{"generated_text": "ok"}]])
-    assert asyncio.run(service.call_medgemma("prompt")) == "ok"
-    assert recorder.calls == 2 and sleeps.delays == [0.5]
-    assert seen["timeout"].read == settings.AI_READ_TIMEOUT
-
-
 def test_chat_completion_does_not_retry_429():
     service, recorder, sleeps, _ = make_service([429, qwen_ok()])
     with pytest.raises(httpx.HTTPStatusError):
@@ -242,14 +235,14 @@ def providers_down(monkeypatch):
     return recorder, sleeps
 
 
-def test_analysis_returns_fallback_when_both_providers_fail(client, ai_headers, providers_down, caplog):
+def test_analysis_returns_fallback_when_the_provider_fails(client, ai_headers, providers_down, caplog):
     caplog.set_level(logging.DEBUG)
     recorder, sleeps = providers_down
     response = client.post("/api/v1/analysis/", json={"analysis_type": "cycle_health"}, headers=ai_headers)
     assert response.status_code == 200
     body = response.json()
     assert "chance your next period" in json.dumps(body)  # the graceful fallback summary
-    assert recorder.calls == 4 and sleeps.delays == [0.5, 0.5]  # two providers x (call + one retry)
+    assert recorder.calls == 2 and sleeps.delays == [0.5]  # one provider: the call and its one retry
     assert RESPONSE_SENTINEL not in caplog.text and RESPONSE_SENTINEL not in json.dumps(body)
 
 
@@ -356,29 +349,25 @@ def test_analysis_falls_back_within_its_budget(client, ai_headers, monkeypatch, 
     assert "chance your next period" in json.dumps(response.json())
     names = {r.getMessage() for r in caplog.records if "call failed" in r.getMessage()}
     assert "LLM call failed: AITimeoutError" in names
-    assert {"MedGemma analysis call failed: AITimeoutError", "Qwen analysis call failed: AITimeoutError"} <= names
+    assert "Analysis writer call failed: AITimeoutError" in names
+    assert not any("MedGemma" in name for name in names)
 
 
-def test_analysis_gives_medgemma_a_share_and_qwen_the_rest(monkeypatch):
+def test_analysis_writer_gets_the_whole_budget(monkeypatch):
     monkeypatch.setattr(settings, "ANALYSIS_TOTAL_BUDGET", 80.0)
     monkeypatch.setattr(settings, "AI_TOTAL_TIMEOUT", 50.0)
     seen = {}
 
-    async def fake_medgemma(prompt):
-        seen["medgemma"] = llm_module._deadline_var.get() - asyncio.get_running_loop().time()
-        return "{}"
-
-    async def fake_qwen(messages, **kwargs):
-        seen["qwen"] = llm_module._deadline_var.get() - asyncio.get_running_loop().time()
+    async def fake_writer(messages, **kwargs):
+        seen["writer"] = llm_module._deadline_var.get() - asyncio.get_running_loop().time()
         return "{}"
 
     service = LLMService()
-    monkeypatch.setattr(service, "call_medgemma", fake_medgemma)
-    monkeypatch.setattr(service, "chat_completion", fake_qwen)
+    monkeypatch.setattr(service, "chat_completion", fake_writer)
     asyncio.run(service.analyze_cycle_health([], {}, {}, {}))
-    assert 39 < seen["medgemma"] <= 40
-    assert 79 < seen["qwen"] <= 80
+    assert 79 < seen["writer"] <= 80
     assert llm_module._deadline_var.get() is None
+    assert not hasattr(service, "call_medgemma")
 
 
 def test_chat_returns_translated_502_on_total_timeout(client, ai_headers, monkeypatch, caplog):

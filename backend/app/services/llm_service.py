@@ -51,8 +51,12 @@ _RETRYABLE_ERRORS = (httpx.ConnectError, httpx.ConnectTimeout)
 
 Sleep = Callable[[float], Awaitable[Any]]
 
+# Analysis.model_used when no model wrote the report (provider down, unsafe output, or a
+# statistics-only analysis type).
+STATISTICS_ONLY_MODEL = "statistics-only"
+
 # Optional outer deadline (event-loop time) set by a caller with its own budget, e.g. the
-# two-model analysis; each call also has its own AI_TOTAL_TIMEOUT cap.
+# cycle analysis; each call also has its own AI_TOTAL_TIMEOUT cap.
 _deadline_var: ContextVar[Optional[float]] = ContextVar("ai_deadline", default=None)
 
 
@@ -155,9 +159,6 @@ class LLMService:
         # looked up at call time.
         self._client_factory = client_factory
         self._sleep = sleep
-        self.medgemma_model = settings.MEDGEMMA_MODEL
-        self.hf_api_key = settings.HUGGINGFACE_API_KEY
-        self.hf_endpoint = f"https://api-inference.huggingface.co/models/{self.medgemma_model}"
 
     @staticmethod
     async def _within(deadline: float, call: Awaitable[Any]) -> Any:
@@ -177,22 +178,6 @@ class LLMService:
     def _client(self) -> httpx.AsyncClient:
         factory = self._client_factory or httpx.AsyncClient
         return factory(timeout=_ai_timeout())
-    
-    async def call_medgemma(self, prompt: str) -> str:
-        headers = {"Authorization": f"Bearer {self.hf_api_key}"}
-        payload = {
-            "inputs": prompt,
-            "parameters": {
-                "max_new_tokens": 1024,
-                "temperature": 0.3,
-                "return_full_text": False,
-            }
-        }
-        
-        async with self._client() as client:
-            response = await _post_with_retry(client, self.hf_endpoint, sleep=self._sleep, json=payload, headers=headers)
-            result = response.json()
-            return result[0]["generated_text"] if isinstance(result, list) else result.get("generated_text", "")
     
     async def chat_completion(self, messages: List[Dict[str, str]], max_tokens: int = 2048) -> str:
         """One non-streaming call to the configured OpenAI-compatible chat-completions API.
@@ -278,7 +263,6 @@ Breakdown:
 {tail}"""
 
     async def analyze_cycle_health(self, period_data: List[Dict], questionnaire: Dict, stats: Dict, prediction: Dict, language: str = "en") -> Dict[str, Any]:
-        # Step 1: MedGemma
         health_breakdown = stats.get('health_breakdown', {})
         health_grade = stats.get('health_grade', 'Unknown')
         trend = stats.get('trend', 'stable')
@@ -294,41 +278,17 @@ Breakdown:
         if stats.get('health_score') is None:
             health_breakdown = {}
         
-        medgemma_prompt = f"""Analyze menstrual cycle data with detailed health scoring and probabilistic predictions. Provide clinical assessment in JSON.
+        # No medical model runs in this path. The Hugging Face MedGemma call was removed: that host
+        # no longer serves the model, so the call failed on every run. The writer gets the same empty
+        # medical analysis it got whenever that call failed, so reports are unchanged.
+        medical_analysis = {"clinical_findings": [], "risk_factors": [], "medical_recommendations": [], "urgency": "none", "key_concerns": [], "positive_indicators": [], "prediction_confidence": confidence_info.get('level', 'low'), "uncertainty_note": probabilistic_info.get('disclaimer', '')}
 
-STATS: Avg {statistics.get('average_cycle_length')} days, SD {statistics.get('cycle_std_deviation')}, Total cycles {statistics.get('data_points')}
-HEALTH ANALYSIS: {health_context}
-PREDICTION RANGE: {prediction_range.get('earliest')} to {prediction_range.get('latest')} (most likely: {prediction_range.get('most_likely')})
-CONFIDENCE: {confidence_info.get('percentage')}% {confidence_info.get('level')}
-CYCLES: {json.dumps(period_data[:6])}
-QUESTIONNAIRE: {json.dumps(questionnaire)}
-PROBABILISTIC NOTE: {probabilistic_info.get('disclaimer', '')}
-
-Focus on:
-1. Regularity patterns and consistency with confidence levels
-2. Pain levels and management effectiveness
-3. Cycle length optimization considering natural variation
-4. Symptom severity patterns
-5. Overall health implications with uncertainty acknowledgment
-
-IMPORTANT: Include uncertainty and probabilistic nature in your assessment. These are statistical predictions, not guarantees.
-
-JSON format:
-{{"clinical_findings": ["..."], "risk_factors": ["..."], "medical_recommendations": ["..."], "urgency": "none|low|medium|high", "key_concerns": ["..."], "positive_indicators": ["..."], "prediction_confidence": "high|medium|low", "uncertainty_note": "..."}}"""
-        
-        # Overall budget: MedGemma gets half, Qwen whatever is left (each call is also capped by
-        # AI_TOTAL_TIMEOUT). A timeout lands in the graceful fallbacks below.
+        # One budget for the whole analysis (the call is also capped by AI_TOTAL_TIMEOUT). A timeout
+        # lands in the graceful fallback below.
         loop = asyncio.get_running_loop()
         analysis_deadline = loop.time() + settings.ANALYSIS_TOTAL_BUDGET
-        medgemma_deadline = loop.time() + settings.ANALYSIS_TOTAL_BUDGET / 2
-        try:
-            medgemma_response = await self._within(medgemma_deadline, self.call_medgemma(medgemma_prompt))
-            medical_analysis = self.parse_llm_json(medgemma_response)
-        except Exception as e:
-            logger.warning("MedGemma analysis call failed: %s", type(e).__name__)
-            medical_analysis = {"clinical_findings": [], "risk_factors": [], "medical_recommendations": [], "urgency": "none", "key_concerns": [], "positive_indicators": [], "prediction_confidence": confidence_info.get('level', 'low'), "uncertainty_note": probabilistic_info.get('disclaimer', '')}
-        
-        # Step 2: Qwen with personality and probabilistic insights
+
+        # The writer model, with personality and probabilistic insights
         has_score = stats.get('health_score') is not None
         score_focus_line = "- Focus on health score breakdown with uncertainty context\n" if has_score else ""
         score_reference = ', "Reference specific score components"' if has_score else ""
@@ -366,9 +326,8 @@ JSON format:
 }}
 
 Use supportive language. Explain uncertainty clearly. Be reassuring about natural variation. Avoid definitive statements. Make it feel personalized while acknowledging statistical limitations."""
-        # v1 scope: the Hindi instruction goes on this user-facing Qwen prompt only. The clinical
-        # MedGemma analysis (medical_analysis / risk_flags / health_insights) stays English, and the
-        # fallback texts below are English.
+        # v1 scope: the Hindi instruction goes on this user-facing prompt. The fallback texts below
+        # are English.
         instruction = language_instruction(language, structured=True)
         if instruction:
             qwen_prompt = qwen_prompt + "\n\n" + instruction
@@ -383,8 +342,10 @@ Use supportive language. Explain uncertainty clearly. Be reassuring about natura
             qwen_response = await self._within(
                 analysis_deadline, self.chat_completion(writer_messages, **qwen_kwargs))
             user_friendly = self.parse_llm_json(qwen_response)
+            model_used = settings.chat_model
         except Exception as e:
-            logger.warning("Qwen analysis call failed: %s", type(e).__name__)
+            logger.warning("Analysis writer call failed: %s", type(e).__name__)
+            model_used = STATISTICS_ONLY_MODEL
             user_friendly = {
                 "simple_summary": f"Based on your {tracked_cycles_phrase(statistics.get('data_points') or 0)}, there's a {confidence_info.get('percentage')}% chance your next period will arrive around {format_friendly_date(prediction_range.get('most_likely'))}{variation_clause(statistics.get('cycle_std_deviation'))}.",
                 "key_insights": medical_analysis.get("clinical_findings", []) + medical_analysis.get("positive_indicators", []),
@@ -415,7 +376,9 @@ Use supportive language. Explain uncertainty clearly. Be reassuring about natura
             "prediction_confidence": confidence_info.get('level', 'low'),
             "probabilistic_disclaimer": probabilistic_info.get('disclaimer', ''),
             "prediction_range": prediction_range,
-            "confidence_percentage": confidence_info.get('percentage', 0)
+            "confidence_percentage": confidence_info.get('percentage', 0),
+            # Not part of the stored report: api/analysis.py pops it into Analysis.model_used.
+            "model_used": model_used,
         }
 
 llm_service = LLMService()

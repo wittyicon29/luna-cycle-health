@@ -123,7 +123,7 @@ class Analysis(Base):
     cycle_health_score = Column(Integer)
     avg_cycle_length = Column(Integer)
     cycle_std_deviation = Column(Integer)
-    model_used = Column(String, default="medgemma-1.5-4b-it")
+    model_used = Column(String)  # the chat model id that wrote the report, or "statistics-only"
     created_at = Column(DateTime, default=datetime.utcnow)
     
     user = relationship("User", back_populates="analyses")

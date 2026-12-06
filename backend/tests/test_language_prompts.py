@@ -16,8 +16,7 @@ GOLDEN = {
     "chat_user_no_context": "8b808de67c78a95faa8d4343de4e14eb87146ef0aa17e1915d7c74155861e4f0",
     "chat_system": "06af8a2c63ec22f7aa07cb4abde77c3416b37062205c5a3201119b28f255eff5",
     "chat_user_with_context": "80132a73b534d650a94d1370a613d8040b1dce4eafb5a0cd7568235127ff1f05",
-    "medgemma": "ef2738387835f1da8d2457b5fa0ac8126bc48a0e35dfac5e449195304f23d6e9",
-    "qwen_user": "16e74309375b591802614ca57a83bebde32c8cc43fff8348fe3434cb5085efef",
+    "qwen_user": "4099238d93562af3fcb6c4bbee7949cc5e01ed4f4a595bb6467fa1805474d34e",
     "qwen_system": "9c7ec41778cd554cbc79b81f41dee0eb3d344aef1322aa664121d646a5b0a9e3",
 }
 
@@ -34,7 +33,7 @@ def sha(text):
 
 @pytest.fixture
 def captured(monkeypatch):
-    calls = {"qwen": [], "medgemma": []}
+    calls = {"qwen": []}
     answer = {"qwen": "{}"}
 
     async def fake_qwen(messages, **kwargs):
@@ -43,12 +42,7 @@ def captured(monkeypatch):
         calls.setdefault("kwargs", []).append(kwargs)
         return answer["qwen"]
 
-    async def fake_medgemma(prompt):
-        calls["medgemma"].append(prompt)
-        return "{}"
-
     monkeypatch.setattr(llm_service, "chat_completion", fake_qwen)
-    monkeypatch.setattr(llm_service, "call_medgemma", fake_medgemma)
     calls["answer"] = answer
     return calls
 
@@ -99,17 +93,17 @@ def test_chat_prompt_adds_hindi_instruction_once(client, fixed_periods, captured
 def test_analysis_prompt_unchanged_for_english(client, fixed_periods, captured):
     assert analyze_with(client, fixed_periods).status_code == 200
 
-    assert [sha(p) for p in captured["medgemma"]] == [GOLDEN["medgemma"]]
     ((prompt, system),) = captured["qwen"]
     assert sha(prompt) == GOLDEN["qwen_user"]
     assert sha(system) == GOLDEN["qwen_system"]
     assert "Hindi" not in prompt
+    # The writer is told there are no medical findings, exactly as when the removed call failed.
+    assert 'Medical: {"clinical_findings": [], "risk_factors": [], "medical_recommendations": [], "urgency": "none"' in prompt
 
 
 def test_analysis_explicit_en_matches_omitted(client, fixed_periods, captured):
     assert analyze_with(client, fixed_periods, language="en").status_code == 200
     assert sha(captured["qwen"][0][0]) == GOLDEN["qwen_user"]
-    assert [sha(p) for p in captured["medgemma"]] == [GOLDEN["medgemma"]]
 
 
 def test_analysis_prompt_keeps_json_keys_english(client, fixed_periods, captured):
@@ -123,8 +117,6 @@ def test_analysis_prompt_keeps_json_keys_english(client, fixed_periods, captured
     assert sha(system) == GOLDEN["qwen_system"]
     # The structural prompt itself is the English one plus the instruction.
     assert prompt.endswith("\n\n" + instruction)
-    # Clinical (MedGemma) prompt is unchanged.
-    assert [sha(p) for p in captured["medgemma"]] == [GOLDEN["medgemma"]]
 
 
 def test_hindi_values_round_trip(client, fixed_periods, captured, db):
@@ -150,7 +142,7 @@ def test_hindi_values_round_trip(client, fixed_periods, captured, db):
 def test_unknown_language_is_422(client, fixed_periods, captured, bad):
     assert chat(client, fixed_periods, language=bad).status_code == 422
     assert analyze_with(client, fixed_periods, language=bad).status_code == 422
-    assert captured["qwen"] == [] and captured["medgemma"] == []
+    assert captured["qwen"] == []
 
 
 def test_language_instruction_content():
