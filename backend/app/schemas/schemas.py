@@ -149,6 +149,9 @@ class ChatRequest(BaseModel):
     include_context: bool = True
     session_id: Optional[str] = None
     language: Literal["en", "hi"] = "en"
+    # "talk" = Just talk (a listener, no cycle data); "health" = Health question (grounded in the
+    # user's data). Clients from before this field send none and get "health".
+    mode: Literal["talk", "health"] = "health"
 
 class ChatResponse(BaseModel):
     answer: str

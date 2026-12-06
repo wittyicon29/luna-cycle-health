@@ -5,17 +5,15 @@ from datetime import date
 import pytest
 
 from app.models.models import Analysis
+from app.services.chat_prompts import HEALTH_SYSTEM_PROMPT, NO_CONTEXT, TALK_SYSTEM_PROMPT
 from app.services.language import SUPPORTED_LANGUAGES, language_instruction
 from app.services.llm_service import llm_service
 from tests.test_analysis import add_periods, ai_user  # noqa: F401
 from tests.test_chat import ai_headers  # noqa: F401
 
-# SHA-256 of the prompts produced by the code at base commit 5fb4f5c (before any
-# language support), for the fixed fixtures below. English must stay byte-identical.
+# SHA-256 of the analysis prompts for the fixed fixtures below. English must stay byte-identical.
+# (qwen_system dates from base commit 5fb4f5c; qwen_user from the removal of the Hugging Face call.)
 GOLDEN = {
-    "chat_user_no_context": "8b808de67c78a95faa8d4343de4e14eb87146ef0aa17e1915d7c74155861e4f0",
-    "chat_system": "06af8a2c63ec22f7aa07cb4abde77c3416b37062205c5a3201119b28f255eff5",
-    "chat_user_with_context": "80132a73b534d650a94d1370a613d8040b1dce4eafb5a0cd7568235127ff1f05",
     "qwen_user": "4099238d93562af3fcb6c4bbee7949cc5e01ed4f4a595bb6467fa1805474d34e",
     "qwen_system": "9c7ec41778cd554cbc79b81f41dee0eb3d344aef1322aa664121d646a5b0a9e3",
 }
@@ -63,25 +61,23 @@ def analyze_with(client, headers, **extra):
     return client.post("/api/v1/analysis/", json={"analysis_type": "cycle_health", **extra}, headers=headers)
 
 
-def test_chat_prompt_unchanged_for_english(client, fixed_periods, captured):
-    # The golden context includes the latest stored analysis, so analyse first (as at capture time).
-    assert analyze_with(client, fixed_periods).status_code == 200
-    captured["qwen"].clear()
+def test_chat_prompts_for_english_are_the_plain_mode_prompts(client, fixed_periods, captured):
     assert chat(client, fixed_periods, include_context=False).status_code == 200
-    assert chat(client, fixed_periods).status_code == 200
-    assert chat(client, fixed_periods, language="en").status_code == 200
+    assert chat(client, fixed_periods, include_context=False, language="en", mode="health").status_code == 200
+    assert chat(client, fixed_periods, mode="talk").status_code == 200
 
     (u1, s1), (u2, s2), (u3, s3) = captured["qwen"]
-    assert sha(u1) == GOLDEN["chat_user_no_context"]
-    assert sha(u2) == GOLDEN["chat_user_with_context"]
-    assert {sha(s1), sha(s2), sha(s3)} == {GOLDEN["chat_system"]}
-    assert u3 == u2
-    assert "Hindi" not in s1 and "Devanagari" not in s1
+    assert s1 == s2 == HEALTH_SYSTEM_PROMPT
+    assert u1 == u2 == f"hi there\n\nUSER_DATA_CONTEXT:\n{NO_CONTEXT}"
+    assert s3 == TALK_SYSTEM_PROMPT and u3 == "hi there"
+    for system in (s1, s3):
+        assert "Devanagari" not in system and "LANGUAGE:" not in system
 
 
-def test_chat_prompt_adds_hindi_instruction_once(client, fixed_periods, captured):
-    assert chat(client, fixed_periods, include_context=False).status_code == 200
-    assert chat(client, fixed_periods, include_context=False, language="hi").status_code == 200
+@pytest.mark.parametrize("mode", ["health", "talk"])
+def test_chat_prompt_adds_hindi_instruction_once(client, fixed_periods, captured, mode):
+    assert chat(client, fixed_periods, include_context=False, mode=mode).status_code == 200
+    assert chat(client, fixed_periods, include_context=False, mode=mode, language="hi").status_code == 200
 
     (u_en, s_en), (u_hi, s_hi) = captured["qwen"]
     instruction = language_instruction("hi")

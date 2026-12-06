@@ -130,6 +130,10 @@ class Settings(BaseSettings):
     AUTH_RATE_LIMIT: str = "10/minute"
     CHAT_RATE_LIMIT: str = "10/minute"
     CHAT_DAILY_LIMIT: int = 20
+    # Conversation history sent to the model with each chat message: at most this many earlier
+    # turns of the same conversation (0 = none), and at most this many characters in total.
+    CHAT_HISTORY_TURNS: int = 8
+    CHAT_HISTORY_MAX_CHARS: int = 6000
     AI_REPORT_RATE_LIMIT: str = "10/minute"
     PRIVACY_POLICY_VERSION: str = "1.0"
     SUPPORT_EMAIL: str = ""
@@ -286,6 +290,13 @@ class Settings(BaseSettings):
         if self.APP_ENV not in ("development", "testing") and not self.CHAT_API_BASE_URL.startswith("https://"):
             raise ValueError("CHAT_API_BASE_URL must use https outside development and testing")
         return self
+
+    @field_validator("CHAT_HISTORY_TURNS", "CHAT_HISTORY_MAX_CHARS")
+    @classmethod
+    def _check_chat_history(cls, value):
+        if value < 0:
+            raise ValueError("Chat history limits cannot be negative")
+        return value
 
     @property
     def chat_api_key(self) -> str:
