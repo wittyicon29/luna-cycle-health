@@ -84,7 +84,7 @@ describe('ChatDrawer in Hindi', () => {
     userEvent.type(screen.getByPlaceholderText('Luna से अपने चक्र के बारे में पूछें…'), 'क्या करूँ?');
     userEvent.click(screen.getByRole('button', { name: 'भेजें' }));
     expect(await screen.findByText('Drink water and rest.')).toBeInTheDocument();
-    expect(API.chat.send).toHaveBeenCalledWith({ question: 'क्या करूँ?', include_context: true }, 'tok');
+    expect(API.chat.send).toHaveBeenCalledWith({ question: 'क्या करूँ?', include_context: true, mode: 'health' }, 'tok');
     noEnglish(container);
   });
 

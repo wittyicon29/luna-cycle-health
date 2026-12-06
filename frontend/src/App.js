@@ -10,6 +10,8 @@ import useConsents from "./useConsents";
 import RequiredConsentScreen from "./RequiredConsentScreen";
 import AiConsentModal from "./AiConsentModal";
 import Modal from "./Modal";
+import CrisisCard from "./CrisisCard";
+import ReportAnswer from "./ReportAnswer";
 import BillingProvider from "./billing/BillingProvider";
 import useBilling from "./billing/useBilling";
 import Paywall from "./billing/Paywall";
@@ -527,6 +529,25 @@ body{font-family:'Outfit','Noto Sans Devanagari',sans-serif;background:var(--bg)
 
 .chat-hist-toggle,.chat-hist-back{display:none;min-height:44px;min-width:44px;padding:0 .8rem;background:none;border:1px solid var(--border);color:var(--muted);border-radius:var(--r);cursor:pointer;font-size:.75rem;font-family:inherit}
 .chat-disclaimer{padding:.35rem 1.2rem .6rem;font-size:.68rem;color:var(--muted);background:var(--s2);line-height:1.4}
+.chat-mode{display:flex;gap:.4rem;padding:.55rem 1.2rem 0;background:var(--s2);border-top:1px solid var(--border)}
+.chat-mode + .chat-in{border-top:none}
+.chat-mode-btn{min-height:44px;padding:0 .9rem;border-radius:999px;border:1px solid var(--border);background:transparent;color:var(--muted);font-family:'Outfit','Noto Sans Devanagari',sans-serif;font-size:.74rem;cursor:pointer;transition:border-color .2s,color .2s,background .2s}
+.chat-mode-btn.on{border-color:#7ECECE;color:#7ECECE;background:rgba(126,206,206,.12)}
+.chat-mode-btn:focus-visible{outline:2px solid #E8A09A;outline-offset:2px}
+.support-card{margin-top:.75rem;padding:.85rem .95rem;border:1px solid rgba(126,206,206,.35);border-radius:10px;background:rgba(126,206,206,.08)}
+.support-title{font-size:.86rem;font-weight:600;color:var(--cream);margin-bottom:.3rem}
+.support-body{font-size:.78rem;color:var(--cream);line-height:1.55;margin:0 0 .7rem}
+.support-actions{display:flex;flex-wrap:wrap;gap:.5rem}
+.support-actions a.btn{text-decoration:none}
+.report-row{margin-top:.35rem}
+.report-link{background:none;border:none;padding:0;min-height:44px;color:var(--muted);font-family:'Outfit','Noto Sans Devanagari',sans-serif;font-size:.68rem;text-decoration:underline;cursor:pointer}
+.report-link:hover{color:var(--cream)}
+.report-link:focus-visible{outline:2px solid #E8A09A;outline-offset:2px}
+.report-done{display:inline-block;padding:.6rem 0;font-size:.68rem;color:var(--muted)}
+.report-reasons{border:none;padding:0;margin:0 0 1rem;display:flex;flex-direction:column}
+.report-reasons legend{font-size:.82rem;color:var(--cream);margin-bottom:.4rem;padding:0}
+.report-reason{display:flex;align-items:center;gap:.6rem;min-height:44px;font-size:.8rem;color:var(--cream);cursor:pointer}
+.report-note{font-size:.7rem;color:var(--muted);line-height:1.5;margin:.6rem 0 0}
 @media(max-width:640px){.chat-hist-toggle,.chat-hist-back{display:inline-flex;align-items:center;justify-content:center}.chat-hist-panel{display:none}.chat-hist-panel.open{display:flex;position:absolute;inset:0;width:100%;z-index:5;border-right:none}.ch-item{min-height:44px;display:flex;align-items:center}.f-row{grid-template-columns:1fr}}
 @media(max-width:400px){.chat-ai-label{display:none}}
 `;
@@ -1282,6 +1303,13 @@ function ChatDrawer({ token, onClose }) {
   const [currentSessionId, setCurrentSessionId] = useState(null);
   const [input, setInput] = useState(""); const [sending, setSending] = useState(false);
   const [histOpen, setHistOpen] = useState(false);
+  // "health" = Health question (answers use the user's logs); "talk" = Just talk (a listener, no cycle data).
+  const [mode, setMode] = useState("health");
+  const [dismissedSupport, setDismissedSupport] = useState([]);
+  // The mode the open conversation is in. When the mode differs at send time, the send opens a new server
+  // session (so answers from the other mode are not sent as history) while the messages on screen stay visible.
+  // Opening a history item adopts the current mode for it (its original mode is not stored).
+  const sessionMode = useRef("health");
   const bottomRef = useRef(null); const taRef = useRef(null);
 
   useEffect(() => {
@@ -1313,7 +1341,9 @@ function ChatDrawer({ token, onClose }) {
     setInput("");
     
     let activeSid = currentSessionId;
-    const isNew = !activeSid;
+    const carryOver = activeSid && sessionMode.current !== mode ? currentMessages : null;
+    sessionMode.current = mode;
+    const isNew = !activeSid || !!carryOver;
     const tempSid = isNew ? 'temp-' + Date.now() : activeSid;
     if (isNew) setCurrentSessionId(tempSid);
 
@@ -1322,18 +1352,18 @@ function ChatDrawer({ token, onClose }) {
     setSessions(prev => {
       const ex = prev.find(s => s.id === tempSid);
       if (ex) return prev.map(s => s.id === tempSid ? { ...s, messages: [...s.messages, newUserMsg] } : s);
-      return [{ id: tempSid, messages: [defaultMsg, newUserMsg] }, ...prev];
+      return [{ id: tempSid, messages: [...(carryOver || [defaultMsg]), newUserMsg] }, ...prev];
     });
     
     setSending(true);
     
     try {
-      const payload = { question: msg, include_context: true };
+      const payload = { question: msg, include_context: true, mode };
       if (!isNew && activeSid !== 'legacy') payload.session_id = activeSid;
       
       const d = await API.chat.send(payload, token);
       const finalSid = d.session_id || tempSid;
-      const newAsstMsg = { role: "assistant", content: d.answer || d.response || d.message || d.content, created_at: new Date().toISOString(), session_id: finalSid };
+      const newAsstMsg = { id: d.message_id, role: "assistant", content: d.answer || d.response || d.message || d.content, created_at: new Date().toISOString(), session_id: finalSid, support: d.support || null };
       
       setSessions(prev => prev.map(s => s.id === tempSid ? { ...s, id: finalSid, messages: [...s.messages, newAsstMsg] } : s));
       if (isNew) setCurrentSessionId(finalSid);
@@ -1378,14 +1408,14 @@ function ChatDrawer({ token, onClose }) {
             <div className="ch-head">
               <span className="ch-lbl">{t("History")}</span>
               <button type="button" className="chat-hist-back" onClick={() => setHistOpen(false)}>{t("Back to chat")}</button>
-              <button className="new-chat-btn" aria-label={t("New chat")} onClick={() => { setCurrentSessionId(null); setHistOpen(false); setInput(""); taRef.current?.focus(); }}>+</button>
+              <button className="new-chat-btn" aria-label={t("New chat")} onClick={() => { sessionMode.current = mode; setCurrentSessionId(null); setHistOpen(false); setInput(""); taRef.current?.focus(); }}>+</button>
             </div>
             <div className="ch-list">
               {sessions.length === 0 ? <div className="ch-empty">{t("No messages yet.")}<br />{t("Start a conversation.")}</div> :
                 sessions.map((s) => {
                   const firstUserMsg = s.messages.find(m => m.role === "user");
                   const title = firstUserMsg ? firstUserMsg.content : t("New Chat");
-                  return <div key={s.id} onClick={() => { setCurrentSessionId(s.id); setHistOpen(false); }} className={`ch-item ${s.id === currentSessionId ? "on" : ""}`} {...(firstUserMsg ? { "data-i18n-ignore": "" } : {})}>{title?.slice(0, 44)}{title?.length > 44 ? "…" : ""}</div>
+                  return <div key={s.id} onClick={() => { if (s.id !== currentSessionId) sessionMode.current = mode; setCurrentSessionId(s.id); setHistOpen(false); }} className={`ch-item ${s.id === currentSessionId ? "on" : ""}`} {...(firstUserMsg ? { "data-i18n-ignore": "" } : {})}>{title?.slice(0, 44)}{title?.length > 44 ? "…" : ""}</div>
                 })}
             </div>
           </div>
@@ -1430,15 +1460,25 @@ function ChatDrawer({ token, onClose }) {
                       ))}
                     </div>
                   )}
+                  {m.support && !dismissedSupport.includes(m.id != null ? `id:${m.id}` : `idx:${currentSessionId}:${i}`) && (
+                    <CrisisCard support={m.support} onDismiss={() => { setDismissedSupport(ids => [...ids, m.id != null ? `id:${m.id}` : `idx:${currentSessionId}:${i}`]); taRef.current?.focus(); }} />
+                  )}
+                  {m.role === "assistant" && m.id && !m.welcome && !("errorText" in m) && (
+                    <ReportAnswer key={m.id} label={t("Report this answer")} targetType="chat_message" targetId={m.id} token={token} />
+                  )}
                 </div>
               ))}
               {sending && <div className="bubble asst"><div className="bname">◐ Luna</div><div className="tdots"><span /><span /><span /></div></div>}
               <div ref={bottomRef} />
             </div>
+            <div className="chat-mode" role="group" aria-label={t("Chat mode")}>
+              <button type="button" className={`chat-mode-btn${mode === "talk" ? " on" : ""}`} aria-pressed={mode === "talk"} onClick={() => setMode("talk")}>{t("Just talk")}</button>
+              <button type="button" className={`chat-mode-btn${mode === "health" ? " on" : ""}`} aria-pressed={mode === "health"} onClick={() => setMode("health")}>{t("Health question")}</button>
+            </div>
             <div className="chat-in">
               <textarea ref={taRef} value={input} onChange={e => setInput(e.target.value)}
                 onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } }}
-                placeholder={t("Ask Luna about your cycle…")}
+                placeholder={mode === "talk" ? t("Tell Luna what's on your mind…") : t("Ask Luna about your cycle…")}
                 rows={1} style={{ height: "44px" }}
                 onInput={e => { e.target.style.height = "44px"; e.target.style.height = Math.min(e.target.scrollHeight, 150) + "px"; }}
               />
@@ -1446,8 +1486,10 @@ function ChatDrawer({ token, onClose }) {
                 {sending ? <Spinner /> : t("Send")}
               </button>
             </div>
-            {/* i18n-note: literal "not a doctor" wording, as the style guide requires */}
-            <div className="chat-disclaimer">{t("Luna is an AI companion, not a doctor. For medical concerns, please see a clinician.")}</div>
+            {/* i18n-note: literal "not a doctor" / "not a person or a therapist" wording, as the style guide requires */}
+            <div className="chat-disclaimer">{mode === "talk"
+              ? t("Luna is an AI, not a person or a therapist.")
+              : t("Luna is an AI companion, not a doctor. For medical concerns, please see a clinician.")}</div>
           </div>
         </div>
       </div>
@@ -1770,6 +1812,9 @@ function AnalysisDrawer({ token, onClose }) {
                   </div>}
                   <div className="divider" />
                   {active.llm_response && <Insights raw={active.llm_response} medicalAnalysis={active.medical_analysis} userReport={active.user_report} />}
+                  {active.llm_response && active.id && (
+                    <ReportAnswer key={active.id} label={t("Report a problem")} targetType="analysis" targetId={active.id} token={token} />
+                  )}
                 </>
               ) : (
                 <div className="empty"><div className="ei">🔮</div><p>{t("No insights yet.")}<br />{(() => {
